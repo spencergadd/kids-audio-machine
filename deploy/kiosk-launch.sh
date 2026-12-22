@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Launch Chromium in kiosk mode, pointed at the local server.
+# Run by cage (see kids-audio-kiosk.service). Edit the URL/flags here.
+set -euo pipefail
+
+URL="${KAM_URL:-http://127.0.0.1:8080}"
+
+# Chromium's package/binary name varies across Raspberry Pi OS releases.
+BROWSER=""
+for cand in chromium-browser chromium chromium-browser-stable google-chrome; do
+  if command -v "$cand" >/dev/null 2>&1; then BROWSER="$cand"; break; fi
+done
+if [ -z "$BROWSER" ]; then
+  echo "No Chromium/Chrome binary found. Install with: sudo apt install -y chromium-browser" >&2
+  exit 1
+fi
+
+# A fresh, throwaway profile keeps the kiosk clean between boots.
+PROFILE="$(mktemp -d)"
+trap 'rm -rf "$PROFILE"' EXIT
+
+exec "$BROWSER" \
+  --kiosk "$URL" \
+  --user-data-dir="$PROFILE" \
+  --ozone-platform=wayland \
+  --enable-features=OverlayScrollbar \
+  --autoplay-policy=no-user-gesture-required \
+  --noerrdialogs \
+  --disable-infobars \
+  --disable-translate \
+  --disable-pinch \
+  --overscroll-history-navigation=0 \
+  --check-for-update-interval=31536000 \
+  --disable-session-crashed-bubble \
+  --disable-features=TranslateUI

@@ -1,0 +1,24 @@
+# ALSA-only fallback: force the USB speaker as the default card.
+# Use this only if you are NOT running PipeWire/PulseAudio.
+#
+# 1. Find your USB card number:   aplay -l
+#    e.g. "card 1: Device [USB Audio Device] ..."
+# 2. Put that number below (here: 1), then copy to /etc/asound.conf:
+#       sudo cp deploy/asound.conf.example /etc/asound.conf
+# 3. Reboot.
+
+defaults.pcm.card 1
+defaults.ctl.card 1
+
+pcm.!default {
+    type plug
+    slave.pcm {
+        type hw
+        card 1
+    }
+}
+
+ctl.!default {
+    type hw
+    card 1
+}

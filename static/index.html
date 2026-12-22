@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#5b3fd6">
+  <title>Kids Music</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-emoji">🎵</span> Music</div>
+    <button id="searchOpen" class="search-pill" aria-label="Search for a song">
+      <span class="mag">🔍</span> Search
+    </button>
+  </header>
+
+  <main id="main">
+    <!-- Favorites -->
+    <section class="rail-section" id="favSection">
+      <div class="rail-head">
+        <h2><span class="rail-emoji">⭐</span> Favorites</h2>
+        <div class="rail-nav">
+          <button class="arrow" data-scroll="favRail" data-dir="-1" aria-label="Scroll left">‹</button>
+          <button class="arrow" data-scroll="favRail" data-dir="1" aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="rail" id="favRail" tabindex="0"></div>
+      <p class="empty-hint" id="favEmpty" hidden>
+        Tap the ♥ on any song to add it here.
+      </p>
+    </section>
+
+    <!-- Suggested -->
+    <section class="rail-section" id="sugSection">
+      <div class="rail-head">
+        <h2><span class="rail-emoji">✨</span> Suggested</h2>
+        <div class="rail-nav">
+          <button class="arrow" data-scroll="sugRail" data-dir="-1" aria-label="Scroll left">‹</button>
+          <button class="arrow" data-scroll="sugRail" data-dir="1" aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="rail" id="sugRail" tabindex="0"></div>
+    </section>
+  </main>
+
+  <!-- Now playing bar -->
+  <footer class="nowplaying" id="nowPlaying" hidden>
+    <img class="np-art" id="npArt" alt="" src="">
+    <div class="np-meta" id="npMeta">
+      <div class="np-title" id="npTitle">—</div>
+      <div class="np-artist" id="npArtist"></div>
+      <div class="np-progress">
+        <span class="np-time" id="npCur">0:00</span>
+        <input type="range" id="npSeek" min="0" max="1000" value="0" aria-label="Seek">
+        <span class="np-time" id="npDur">0:00</span>
+      </div>
+    </div>
+    <button class="np-expand" id="npExpand" aria-label="Open full screen">⌃</button>
+    <div class="np-controls">
+      <button class="np-btn" id="npFav" aria-label="Favorite">♡</button>
+      <button class="np-btn" id="npPrev" aria-label="Previous">⏮</button>
+      <button class="np-btn big" id="npPlay" aria-label="Play or pause">▶</button>
+      <button class="np-btn" id="npNext" aria-label="Next">⏭</button>
+    </div>
+    <div class="np-volume">
+      <span>🔈</span>
+      <input type="range" id="npVol" min="0" max="100" value="80" aria-label="Volume">
+    </div>
+  </footer>
+
+  <!-- Full-screen Now Playing -->
+  <div class="np-screen" id="npScreen" hidden>
+    <div class="nps-backdrop" id="npsBackdrop"></div>
+    <div class="nps-inner">
+      <button class="nps-close" id="npsClose" aria-label="Close full screen">⌄</button>
+      <div class="nps-art-wrap">
+        <img class="nps-art" id="npsArt" alt="">
+      </div>
+      <div class="nps-title" id="npsTitle">—</div>
+      <div class="nps-artist" id="npsArtist"></div>
+      <div class="nps-progress">
+        <span class="nps-time" id="npsCur">0:00</span>
+        <input type="range" id="npsSeek" min="0" max="1000" value="0" aria-label="Seek">
+        <span class="nps-time" id="npsDur">0:00</span>
+      </div>
+      <div class="nps-controls">
+        <button class="nps-btn" id="npsFav" aria-label="Favorite">♡</button>
+        <button class="nps-btn" id="npsPrev" aria-label="Previous">⏮</button>
+        <button class="nps-btn big" id="npsPlay" aria-label="Play or pause">▶</button>
+        <button class="nps-btn" id="npsNext" aria-label="Next">⏭</button>
+      </div>
+      <div class="nps-volume">
+        <span>🔈</span>
+        <input type="range" id="npsVol" min="0" max="100" value="80" aria-label="Volume">
+        <span>🔊</span>
+      </div>
+      <div class="nps-upnext" id="npsUpNext" hidden></div>
+    </div>
+  </div>
+
+  <!-- Search overlay -->
+  <div class="overlay" id="searchOverlay" hidden>
+    <div class="search-top">
+      <div class="search-field">
+        <span class="mag">🔍</span>
+        <input id="searchInput" type="text" placeholder="Type a song name…" autocomplete="off" readonly>
+        <button id="searchClear" class="search-clear" aria-label="Clear">✕</button>
+      </div>
+      <button id="searchClose" class="search-close" aria-label="Close search">Done</button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+    <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <audio id="audio" preload="none"></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>

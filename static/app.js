@@ -1,0 +1,427 @@
+/* Kids Audio Machine — front-end logic (vanilla JS, no framework). */
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const api = {
+  favorites: () => fetch("/api/favorites").then((r) => r.json()),
+  suggested: () => fetch("/api/suggested").then((r) => r.json()),
+  search: (q) => fetch("/api/search?q=" + encodeURIComponent(q)).then((r) => r.json()),
+  addFav: (id) => fetch("/api/favorites/" + id, { method: "POST" }),
+  delFav: (id) => fetch("/api/favorites/" + id, { method: "DELETE" }),
+  played: (id) => fetch("/api/played/" + id, { method: "POST" }),
+};
+
+const audio = $("audio");
+
+// Player state
+let queue = [];         // array of track objects currently being played through
+let queueIndex = -1;    // index of the current track in `queue`
+let current = null;     // current track object
+
+// Cached lists so we can re-render hearts after a favorite toggle
+let favTracks = [];
+let sugTracks = [];
+let searchTracks = [];
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function fmtTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+
+function artUrl(track, size) {
+  return track.art_url + "?size=" + size;
+}
+
+// ---------------------------------------------------------------------------
+// Tile rendering
+// ---------------------------------------------------------------------------
+function makeTile(track, context) {
+  const tile = document.createElement("button");
+  tile.className = "tile";
+  tile.dataset.id = track.id;
+  tile.dataset.context = context;
+
+  const wrap = document.createElement("div");
+  wrap.className = "tile-art-wrap";
+
+  const img = document.createElement("img");
+  img.className = "tile-art";
+  img.loading = "lazy";
+  img.alt = track.title;
+  img.src = artUrl(track, 380);
+  wrap.appendChild(img);
+
+  const heart = document.createElement("button");
+  heart.className = "tile-heart" + (track.is_favorite ? " on" : "");
+  heart.textContent = track.is_favorite ? "♥" : "♡";
+  heart.setAttribute("aria-label", "Favorite");
+  heart.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleFavorite(track);
+  });
+  wrap.appendChild(heart);
+
+  const title = document.createElement("div");
+  title.className = "tile-title";
+  title.textContent = track.title;
+
+  const artist = document.createElement("div");
+  artist.className = "tile-artist";
+  artist.textContent = track.artist;
+
+  tile.append(wrap, title, artist);
+  tile.addEventListener("click", () => playFromContext(track, context));
+
+  if (current && current.id === track.id) tile.classList.add("playing");
+  return tile;
+}
+
+function renderRail(el, tracks, context) {
+  el.innerHTML = "";
+  tracks.forEach((t) => el.appendChild(makeTile(t, context)));
+}
+
+// ---------------------------------------------------------------------------
+// Loading data
+// ---------------------------------------------------------------------------
+async function loadFavorites() {
+  favTracks = await api.favorites();
+  renderRail($("favRail"), favTracks, "fav");
+  $("favEmpty").hidden = favTracks.length > 0;
+  $("favRail").hidden = favTracks.length === 0;
+}
+
+async function loadSuggested() {
+  sugTracks = await api.suggested();
+  renderRail($("sugRail"), sugTracks, "sug");
+}
+
+// ---------------------------------------------------------------------------
+// Playback
+// ---------------------------------------------------------------------------
+function contextList(context) {
+  if (context === "fav") return favTracks;
+  if (context === "sug") return sugTracks;
+  if (context === "search") return searchTracks;
+  return [current].filter(Boolean);
+}
+
+function playFromContext(track, context) {
+  const list = contextList(context);
+  const idx = list.findIndex((t) => t.id === track.id);
+  queue = list.slice();
+  queueIndex = idx >= 0 ? idx : 0;
+  playTrack(queue[queueIndex]);
+}
+
+function playTrack(track) {
+  if (!track) return;
+  current = track;
+  audio.src = track.audio_url;
+  audio.play().catch(() => {});
+  api.played(track.id).catch(() => {});
+  updateNowPlaying();
+  markPlayingTiles();
+}
+
+function playNext() {
+  if (queueIndex < queue.length - 1) {
+    queueIndex += 1;
+    playTrack(queue[queueIndex]);
+  } else {
+    // End of the list: stop cleanly.
+    audio.pause();
+    $("npPlay").textContent = "▶";
+  }
+}
+
+function playPrev() {
+  // If more than 3s in, restart the current song first (like most players).
+  if (audio.currentTime > 3 || queueIndex <= 0) {
+    audio.currentTime = 0;
+    return;
+  }
+  queueIndex -= 1;
+  playTrack(queue[queueIndex]);
+}
+
+function togglePlay() {
+  if (!current) return;
+  if (audio.paused) audio.play().catch(() => {});
+  else audio.pause();
+}
+
+// ---------------------------------------------------------------------------
+// Now playing UI
+// ---------------------------------------------------------------------------
+function updateNowPlaying() {
+  const np = $("nowPlaying");
+  if (!current) {
+    np.hidden = true;
+    document.body.classList.add("no-np");
+    closeNpScreen();
+    return;
+  }
+  np.hidden = false;
+  document.body.classList.remove("no-np");
+
+  // Bottom bar
+  $("npArt").src = artUrl(current, 200);
+  $("npTitle").textContent = current.title;
+  $("npArtist").textContent = current.artist;
+  const favChar = current.is_favorite ? "♥" : "♡";
+  const fav = $("npFav");
+  fav.textContent = favChar;
+  fav.classList.toggle("on", !!current.is_favorite);
+
+  // Full-screen view
+  $("npsArt").src = artUrl(current, 640);
+  $("npsBackdrop").style.backgroundImage = "url('" + artUrl(current, 320) + "')";
+  $("npsTitle").textContent = current.title;
+  $("npsArtist").textContent = current.artist;
+  const sFav = $("npsFav");
+  sFav.textContent = favChar;
+  sFav.classList.toggle("on", !!current.is_favorite);
+
+  // "Up next" (because auto-advance is on)
+  const next = queue[queueIndex + 1];
+  const upnext = $("npsUpNext");
+  if (next) {
+    upnext.hidden = false;
+    upnext.textContent = "Up next: " + next.title;
+  } else {
+    upnext.hidden = true;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Full-screen Now Playing: open / close
+// ---------------------------------------------------------------------------
+function openNpScreen() {
+  if (!current) return;
+  $("npScreen").hidden = false;
+}
+function closeNpScreen() {
+  $("npScreen").hidden = true;
+}
+
+function markPlayingTiles() {
+  document.querySelectorAll(".tile.playing").forEach((t) => t.classList.remove("playing"));
+  if (!current) return;
+  document.querySelectorAll('.tile[data-id="' + current.id + '"]')
+    .forEach((t) => t.classList.add("playing"));
+}
+
+// ---------------------------------------------------------------------------
+// Favorites
+// ---------------------------------------------------------------------------
+async function toggleFavorite(track) {
+  const makeFav = !track.is_favorite;
+  try {
+    if (makeFav) await api.addFav(track.id);
+    else await api.delFav(track.id);
+  } catch (e) { /* ignore network hiccups */ }
+
+  // Reflect the new state everywhere this track appears.
+  [favTracks, sugTracks, searchTracks].forEach((list) => {
+    const t = list.find((x) => x.id === track.id);
+    if (t) t.is_favorite = makeFav;
+  });
+  if (current && current.id === track.id) current.is_favorite = makeFav;
+
+  await loadFavorites();
+  // Re-render other rails so their hearts update too.
+  renderRail($("sugRail"), sugTracks, "sug");
+  if (!$("searchOverlay").hidden) renderSearchResults(searchTracks);
+  updateNowPlaying();
+  markPlayingTiles();
+}
+
+// ---------------------------------------------------------------------------
+// Rail arrows
+// ---------------------------------------------------------------------------
+document.querySelectorAll(".arrow").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const rail = $(btn.dataset.scroll);
+    const dir = parseInt(btn.dataset.dir, 10);
+    rail.scrollBy({ left: dir * rail.clientWidth * 0.8, behavior: "smooth" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Audio element events
+// ---------------------------------------------------------------------------
+function setPlayIcon(playing) {
+  const ch = playing ? "⏸" : "▶";
+  $("npPlay").textContent = ch;
+  $("npsPlay").textContent = ch;
+}
+
+audio.addEventListener("ended", playNext);              // AUTO-ADVANCE
+audio.addEventListener("play", () => setPlayIcon(true));
+audio.addEventListener("pause", () => setPlayIcon(false));
+audio.addEventListener("timeupdate", () => {
+  const dur = audio.duration || 0;
+  const cur = fmtTime(audio.currentTime);
+  const durTxt = fmtTime(dur);
+  const pos = dur > 0 ? String(Math.round((audio.currentTime / dur) * 1000)) : "0";
+  $("npCur").textContent = cur;
+  $("npDur").textContent = durTxt;
+  $("npsCur").textContent = cur;
+  $("npsDur").textContent = durTxt;
+  if (dur > 0 && !seeking) $("npSeek").value = pos;
+  if (dur > 0 && !seekingScreen) $("npsSeek").value = pos;
+});
+
+// Bottom-bar controls
+$("npPlay").addEventListener("click", togglePlay);
+$("npNext").addEventListener("click", playNext);
+$("npPrev").addEventListener("click", playPrev);
+$("npFav").addEventListener("click", () => { if (current) toggleFavorite(current); });
+
+// Full-screen controls (reuse the same handlers)
+$("npsPlay").addEventListener("click", togglePlay);
+$("npsNext").addEventListener("click", playNext);
+$("npsPrev").addEventListener("click", playPrev);
+$("npsFav").addEventListener("click", () => { if (current) toggleFavorite(current); });
+
+// Open / close the full screen
+$("npExpand").addEventListener("click", openNpScreen);
+$("npArt").addEventListener("click", openNpScreen);
+$("npMeta").addEventListener("click", openNpScreen);
+$("npsClose").addEventListener("click", closeNpScreen);
+
+// Seek — one flag per slider so they don't fight the timeupdate refresh
+let seeking = false;
+let seekingScreen = false;
+function seekTo(fraction) {
+  const dur = audio.duration || 0;
+  if (dur > 0) audio.currentTime = fraction * dur;
+}
+$("npSeek").addEventListener("input", () => { seeking = true; });
+$("npSeek").addEventListener("change", () => {
+  seekTo(parseInt($("npSeek").value, 10) / 1000);
+  seeking = false;
+});
+$("npsSeek").addEventListener("input", () => { seekingScreen = true; });
+$("npsSeek").addEventListener("change", () => {
+  seekTo(parseInt($("npsSeek").value, 10) / 1000);
+  seekingScreen = false;
+});
+
+// Volume — keep both sliders in sync
+function setVolume(pct) {
+  const v = Math.max(0, Math.min(100, pct));
+  audio.volume = v / 100;
+  $("npVol").value = String(v);
+  $("npsVol").value = String(v);
+}
+$("npVol").addEventListener("input", () => setVolume(parseInt($("npVol").value, 10)));
+$("npsVol").addEventListener("input", () => setVolume(parseInt($("npsVol").value, 10)));
+setVolume(80);
+
+// ---------------------------------------------------------------------------
+// Search overlay + on-screen keyboard
+// ---------------------------------------------------------------------------
+let searchQuery = "";
+let searchTimer = null;
+
+function openSearch() {
+  $("searchOverlay").hidden = false;
+  searchQuery = "";
+  $("searchInput").value = "";
+  renderSearchResults([]);
+}
+function closeSearch() { $("searchOverlay").hidden = true; }
+
+function runSearch() {
+  $("searchInput").value = searchQuery;
+  clearTimeout(searchTimer);
+  const q = searchQuery.trim();
+  if (!q) { renderSearchResults([]); return; }
+  searchTimer = setTimeout(async () => {
+    searchTracks = await api.search(q);
+    renderSearchResults(searchTracks);
+  }, 180);
+}
+
+function renderSearchResults(tracks) {
+  const box = $("searchResults");
+  box.innerHTML = "";
+  if (!searchQuery.trim()) {
+    box.innerHTML = '<div class="search-empty">Tap letters below to find a song 🎶</div>';
+    return;
+  }
+  if (tracks.length === 0) {
+    box.innerHTML = '<div class="search-empty">No songs found. Try another word.</div>';
+    return;
+  }
+  tracks.forEach((t) => box.appendChild(makeTile(t, "search")));
+}
+
+function kbPress(key) {
+  if (key === "BACK") searchQuery = searchQuery.slice(0, -1);
+  else if (key === "SPACE") searchQuery += " ";
+  else if (key === "CLEAR") searchQuery = "";
+  else searchQuery += key;
+  runSearch();
+}
+
+function buildKeyboard() {
+  const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+  const kb = $("keyboard");
+  rows.forEach((row) => {
+    const r = document.createElement("div");
+    r.className = "kb-row";
+    row.split("").forEach((ch) => {
+      const k = document.createElement("button");
+      k.className = "key";
+      k.textContent = ch;
+      k.addEventListener("click", () => kbPress(ch.toLowerCase()));
+      r.appendChild(k);
+    });
+    kb.appendChild(r);
+  });
+  // Bottom row: space + backspace + clear
+  const bottom = document.createElement("div");
+  bottom.className = "kb-row";
+  const space = document.createElement("button");
+  space.className = "key space";
+  space.textContent = "space";
+  space.addEventListener("click", () => kbPress("SPACE"));
+  const back = document.createElement("button");
+  back.className = "key wide action";
+  back.textContent = "⌫";
+  back.addEventListener("click", () => kbPress("BACK"));
+  const clr = document.createElement("button");
+  clr.className = "key wide";
+  clr.textContent = "clear";
+  clr.addEventListener("click", () => kbPress("CLEAR"));
+  bottom.append(clr, space, back);
+  kb.appendChild(bottom);
+}
+
+$("searchOpen").addEventListener("click", openSearch);
+$("searchClose").addEventListener("click", closeSearch);
+$("searchClear").addEventListener("click", () => kbPress("CLEAR"));
+// Also accept a real hardware keyboard if one is attached.
+$("searchInput").removeAttribute("readonly");
+$("searchInput").addEventListener("input", (e) => {
+  searchQuery = e.target.value;
+  runSearch();
+});
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+async function init() {
+  buildKeyboard();
+  updateNowPlaying();              // hides the bar until something plays
+  await Promise.all([loadFavorites(), loadSuggested()]);
+}
+init();

@@ -1,0 +1,20 @@
+[Unit]
+Description=Kids Audio Machine - web server
+After=network.target sound.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APPDIR__
+# Music lives here by default; change KAM_MUSIC_DIR to point elsewhere
+# (e.g. a USB stick mounted at /media/usb-music).
+Environment=KAM_HOST=127.0.0.1
+Environment=KAM_PORT=8080
+Environment=KAM_MUSIC_DIR=__APPDIR__/music
+Environment=KAM_DATA_DIR=__APPDIR__/data
+ExecStart=__APPDIR__/.venv/bin/python -m server
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

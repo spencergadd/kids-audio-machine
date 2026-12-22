@@ -1,0 +1,28 @@
+[Unit]
+Description=Kids Audio Machine - kiosk display (Chromium via cage)
+After=kids-audio-server.service systemd-user-sessions.service
+Wants=kids-audio-server.service
+ConditionPathExists=/dev/tty1
+
+[Service]
+Type=simple
+User=__USER__
+# PAMName=login + a real TTY give the process a seat, so cage can open the
+# display and PipeWire audio is available for the user session.
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+Environment=XDG_RUNTIME_DIR=/run/user/__UID__
+# Don't open the browser until the web server is actually answering.
+ExecStartPre=__APPDIR__/deploy/wait-for-server.sh
+# cage is a minimal single-app Wayland kiosk compositor (no desktop needed).
+ExecStart=/usr/bin/cage -- __APPDIR__/deploy/kiosk-launch.sh
+Restart=on-failure
+RestartSec=3
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=graphical.target
