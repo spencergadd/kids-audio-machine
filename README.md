@@ -6,6 +6,8 @@ Big album-cover buttons, no menus to get lost in.
 
 - **⭐ Favorites** — a left/right scrollable rail of the songs you've starred.
 - **✨ Suggested** — a rail that surfaces familiar + fresh songs, refreshed daily.
+- **🎧 Playlists** — big picture buttons that start playing at once. Tap **+** on a
+  song to put it in a playlist or take it out.
 - **🎶 All music** — every song as a cover, or grouped by singer or album.
 - **🔍 Search** — a full-screen search with a big on-screen keyboard.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
@@ -35,7 +37,7 @@ Minimal moving parts, minimal bloat:
   UI and goes straight out the Pi's default audio device (your USB speaker).
 - The **server** just serves JSON, album images, and the mp3 bytes (with HTTP
   range support so the seek bar works).
-- State is two small JSON files in `data/` — no database.
+- State is a few small JSON files in `data/` — no database.
 
 ### Where the server runs
 
@@ -51,7 +53,7 @@ server/            Python backend
   config.py          paths + settings (all overridable via env vars)
   library.py         scans music folder, reads ID3 tags
   artwork.py         embedded art → sidecar image → generated placeholder
-  store.py           favorites.json + playcounts.json (atomic writes)
+  store.py           favorites, playlists + play counts as JSON (atomic writes)
   suggestions.py     picks the "Suggested" rail
   routes.py          the HTTP API
   __main__.py        `python -m server` → runs waitress
@@ -109,6 +111,11 @@ Put an empty file named `.nokids` in a folder to hide it and its subfolders.
 ### Titles & names
 Song/artist/album come from the mp3's tags. If a file has no title tag, the
 filename is used (a leading track number like `03 - ` is stripped).
+
+### Playlists
+Create, rename and delete playlists from a phone or computer at
+`http://<server>:8080/parents`. The player has no link to that page, and it has
+no login.
 
 ### Setting favorites
 Tap the **♥** in the corner of any song tile (or the heart in the Now Playing

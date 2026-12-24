@@ -164,6 +164,18 @@ body.no-np #main { height: calc(100% - 76px); }
   cursor: pointer;
 }
 .tile-heart.on { color: var(--heart); }
+.tile-add {
+  position: absolute;
+  top: 8px; left: 8px;
+  width: 46px; height: 46px;
+  padding: 0;
+  border: none; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff;
+  font-size: 26px; font-weight: 800; line-height: 46px;
+  text-align: center;
+  cursor: pointer;
+}
+.no-playlists .add-btn { display: none; }
 .tile-title {
   margin: 10px 4px 0;
   font-size: 21px;
@@ -443,6 +455,25 @@ body.no-np .browse { bottom: 0; }
 .tile.group .tile-art-wrap { box-shadow: 6px -6px 0 -1px #6d707c, 11px -11px 0 -3px #4c4f5a; }
 .tile.group { padding: 8px 10px 0 0; }
 
+/* ---------- Playlists ---------- */
+.playlist .tile-art-wrap {
+  display: grid; place-items: center;
+  font-size: calc(var(--tile) * 0.55); line-height: 1;
+  background: linear-gradient(150deg, hsl(var(--hue) 70% 62%), hsl(calc(var(--hue) + 35) 65% 42%));
+}
+.playlist .tile-title { text-align: center; }
+.playlist.ticked .tile-art-wrap { outline: 6px solid #4cd07d; outline-offset: 2px; }
+.playlist.ticked .tile-art-wrap::after {
+  content: "✓";
+  position: absolute; right: 8px; bottom: 8px;
+  width: 52px; height: 52px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #4cd07d; color: #06280f;
+  font-size: 34px; font-weight: 800;
+}
+.picker { z-index: 65; }
+.picker-art { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; }
+
 /* ---------- Connection lost ---------- */
 .offline {
   position: fixed; left: 50%; top: 10px; transform: translateX(-50%);
@@ -527,8 +558,9 @@ body.no-np .browse { bottom: 0; }
   .nps-title { font-size: 26px; max-width: 100%; }
   .nps-artist { font-size: 19px; }
   .nps-progress, .nps-volume { width: 100%; }
-  .nps-controls { gap: 14px; }
-  .nps-btn { width: 68px; height: 68px; font-size: 30px; }
+  .nps-controls { gap: 12px; }
+  .nps-btn { width: 64px; height: 64px; font-size: 28px; }
+  .picker-art { width: 58px; height: 58px; }
   .nps-btn.big { width: 88px; height: 88px; font-size: 40px; }
   .nps-upnext { font-size: 16px; max-width: 100%; }
 

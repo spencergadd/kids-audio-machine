@@ -186,6 +186,34 @@ class AppTests(unittest.TestCase):
         self.assertEqual(paths, sorted(paths))
         self.assertIn("is_favorite", songs[0])
 
+    # -- playlists ---------------------------------------------------------
+    def test_20_playlists_flow(self):
+        made = self.c.post("/api/playlists", json={"name": " Dance ", "emoji": "💃"})
+        self.assertEqual((made.status_code, made.get_json()["name"]), (201, "Dance"))
+        url = "/api/playlists/" + made.get_json()["id"]
+        a, b = self._find("Beta Tune"), self._find("Alpha Song")
+        for tid in (a, b, a):
+            self.assertEqual(self.c.put(f"{url}/songs/{tid}").status_code, 200)
+        shown = lambda: self.c.get("/api/playlists").get_json()
+        self.assertEqual([t["id"] for t in shown()[0]["tracks"]], [a, b])
+        self.assertIn("audio_url", shown()[0]["tracks"][0])
+        self.c.delete(f"{url}/songs/{a}")
+        self.c.patch(url, json={"name": "Party", "emoji": "🎉"})
+        self.assertEqual((shown()[0]["name"], [t["id"] for t in shown()[0]["tracks"]]), ("Party", [b]))
+        self.assertEqual(self.c.delete(url).status_code, 200)
+        self.assertEqual(shown(), [])
+
+    def test_21_playlist_mistakes(self):
+        for body in ({"name": "  "}, {"name": "x" * 41}, ["x"]):
+            self.assertEqual(self.c.post("/api/playlists", json=body).status_code, 400)
+        self.assertEqual(self.c.post("/api/playlists", data='{"name": "x"}').status_code, 400)
+        self.assertEqual(self.c.delete("/api/playlists/nope").status_code, 404)
+        self.assertEqual(self.c.patch("/api/playlists/nope", json={"name": "x"}).status_code, 404)
+        self.assertEqual(self.c.put("/api/playlists/nope/songs/" + self._find("Beta Tune")).status_code, 404)
+
+    def test_22_parents_page(self):
+        self.assertIn(b"New playlist", self.c.get("/parents").data)
+
     # -- static page -------------------------------------------------------
     def test_13_index_served(self):
         r = self.c.get("/")

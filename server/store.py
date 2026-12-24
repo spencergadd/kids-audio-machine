@@ -1,4 +1,4 @@
-"""Persistent, parent-controlled state: favorites and play history.
+"""Persistent state: favorites, playlists and play history.
 
 Stored as small JSON files in DATA_DIR. Writes are atomic (write temp +
 rename) and guarded by a lock so concurrent requests cannot corrupt them.
@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import tempfile
 import threading
 import time
@@ -43,6 +44,7 @@ def _save_atomic(path: Path, data) -> None:
 class Store:
     def __init__(self) -> None:
         self._fav_path = config.DATA_DIR / "favorites.json"
+        self._playlist_path = config.DATA_DIR / "playlists.json"
         self._play_path = config.DATA_DIR / "playcounts.json"
 
     # -- favorites (ordered list of track ids) -----------------------------
@@ -79,6 +81,48 @@ class Store:
                     ordered.append(tid)
             _save_atomic(self._fav_path, {"favorites": ordered})
             return ordered
+
+    # -- playlists: {"id", "name", "emoji", "tracks": [track ids]} ----------
+
+    def playlists(self) -> list[dict]:
+        with _lock:
+            return _load(self._playlist_path, {"playlists": []})["playlists"]
+
+    def add_playlist(self, name: str, emoji: str) -> dict:
+        with _lock:
+            playlist = {"id": secrets.token_hex(4), "name": name, "emoji": emoji, "tracks": []}
+            _save_atomic(self._playlist_path, {"playlists": self.playlists() + [playlist]})
+            return playlist
+
+    def delete_playlist(self, playlist_id: str) -> bool:
+        with _lock:
+            before = self.playlists()
+            after = [p for p in before if p["id"] != playlist_id]
+            if len(after) == len(before):
+                return False
+            _save_atomic(self._playlist_path, {"playlists": after})
+            return True
+
+    def _change_playlist(self, playlist_id: str, change) -> bool:
+        with _lock:
+            playlists = self.playlists()
+            for playlist in playlists:
+                if playlist["id"] == playlist_id:
+                    change(playlist)
+                    _save_atomic(self._playlist_path, {"playlists": playlists})
+                    return True
+            return False
+
+    def rename_playlist(self, playlist_id: str, name: str, emoji: str) -> bool:
+        return self._change_playlist(playlist_id, lambda p: p.update(name=name, emoji=emoji))
+
+    def set_in_playlist(self, playlist_id: str, track_id: str, included: bool) -> bool:
+        def change(playlist):
+            if not included:
+                playlist["tracks"] = [t for t in playlist["tracks"] if t != track_id]
+            elif track_id not in playlist["tracks"]:
+                playlist["tracks"].append(track_id)
+        return self._change_playlist(playlist_id, change)
 
     # -- play history ------------------------------------------------------
 

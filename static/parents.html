@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playlists - Kids Music</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 640px; padding: 16px; background: #1d1f24; color: #f1f0f5; font: 17px/1.4 system-ui, sans-serif; }
+    h1 { font-size: 26px; margin: 4px 0 16px; }
+    h2 { font-size: 19px; margin: 0 0 12px; }
+    .card { background: #2b2d34; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .name { flex: 1 1 160px; min-width: 0; font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
+    .big { font-size: 34px; }
+    .muted { color: #a4a3ae; font-size: 15px; }
+    button, input[type=text] { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; background: #41444e; color: inherit; }
+    input[type=text] { width: 100%; margin-bottom: 12px; }
+    button { cursor: pointer; }
+    .main { background: #8b6cf0; color: #fff; font-weight: 700; }
+    .danger { color: #ff9db6; }
+    .icons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .icons button { font-size: 26px; padding: 6px 9px; background: none; border: 2px solid transparent; }
+    .icons .on { border-color: #ffc84a; background: #41444e; }
+    .songs { margin-top: 12px; }
+    .songs label { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid #41444e; }
+    .songs input { width: 22px; height: 22px; flex: none; }
+    #error { color: #ff9db6; min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <h1>Playlists</h1>
+  <div id="lists"></div>
+  <form class="card" id="form">
+    <h2 id="formTitle">New playlist</h2>
+    <input type="text" id="name" maxlength="40" placeholder="Name, such as Dance" autocomplete="off" required>
+    <div class="icons" id="icons"></div>
+    <div class="row">
+      <button class="main" id="save">Create</button>
+      <button type="button" id="cancel" hidden>Cancel</button>
+    </div>
+  </form>
+  <p id="error" role="alert"></p>
+  <p class="muted">The player picks up new playlists within about 5 minutes.</p>
+  <script src="parents.js"></script>
+</body>
+</html>

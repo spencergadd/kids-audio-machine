@@ -20,6 +20,18 @@
   </header>
 
   <main id="main">
+    <!-- Playlists -->
+    <section class="rail-section" id="plSection" hidden>
+      <div class="rail-head">
+        <h2><span class="rail-emoji">🎧</span> Playlists</h2>
+        <div class="rail-nav">
+          <button class="arrow" data-scroll="plRail" data-dir="-1" aria-label="Scroll left">‹</button>
+          <button class="arrow" data-scroll="plRail" data-dir="1" aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="rail" id="plRail" tabindex="0"></div>
+    </section>
+
     <!-- Favorites -->
     <section class="rail-section" id="favSection">
       <div class="rail-head">
@@ -90,6 +102,7 @@
       </div>
       <div class="nps-controls">
         <button class="nps-btn" id="npsFav" aria-label="Favorite">♡</button>
+        <button class="nps-btn add-btn" id="npsAdd" aria-label="Add to a playlist">+</button>
         <button class="nps-btn" id="npsPrev" aria-label="Previous">⏮</button>
         <button class="nps-btn big" id="npsPlay" aria-label="Play or pause">▶</button>
         <button class="nps-btn" id="npsNext" aria-label="Next">⏭</button>
@@ -115,6 +128,16 @@
       <div class="browse-group" id="browseGroup" hidden></div>
     </div>
     <div class="browse-grid" id="browseGrid"></div>
+  </div>
+
+  <!-- Put a song in a playlist, or take it out -->
+  <div class="overlay picker" id="picker" hidden>
+    <div class="browse-top">
+      <button class="browse-back" id="pickerClose" aria-label="Go back">‹</button>
+      <img class="picker-art" id="pickerArt" alt="">
+      <div class="browse-group" id="pickerTitle"></div>
+    </div>
+    <div class="browse-grid" id="pickerGrid"></div>
   </div>
 
   <!-- Search overlay -->

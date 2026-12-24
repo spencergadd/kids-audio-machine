@@ -14,6 +14,9 @@ const api = {
   search: (q) => getJson("/api/search?q=" + encodeURIComponent(q)),
   addFav: (id) => fetch("/api/favorites/" + id, { method: "POST" }),
   delFav: (id) => fetch("/api/favorites/" + id, { method: "DELETE" }),
+  playlists: () => getJson("/api/playlists"),
+  setInPlaylist: (pl, id, on) =>
+    fetch("/api/playlists/" + pl + "/songs/" + id, { method: on ? "PUT" : "DELETE" }),
   played: (id) => fetch("/api/played/" + id, { method: "POST" }),
 };
 
@@ -29,6 +32,7 @@ let favTracks = [];
 let sugTracks = [];
 let searchTracks = [];
 let allTracks = [];       // every song
+let playlists = [];       // each with its own tracks
 let browseTracks = [];    // songs shown on the All music screen
 
 // ---------------------------------------------------------------------------
@@ -79,6 +83,16 @@ function makeTile(track, context) {
   });
   wrap.appendChild(heart);
 
+  const add = document.createElement("button");
+  add.className = "tile-add add-btn";
+  add.textContent = "+";
+  add.setAttribute("aria-label", "Add to a playlist");
+  add.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openPicker(track);
+  });
+  wrap.appendChild(add);
+
   const title = document.createElement("div");
   title.className = "tile-title";
   title.textContent = track.title;
@@ -121,7 +135,11 @@ let lastTouch = 0;
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
 
 async function refresh() {
-  const [fav, sug] = await Promise.all([api.favorites(), api.suggested()]);
+  const [fav, sug, pls] = await Promise.all([api.favorites(), api.suggested(), api.playlists()]);
+  if (JSON.stringify(pls) !== JSON.stringify(playlists)) {
+    playlists = pls;
+    renderPlaylists();
+  }
   if (!sameTracks(fav, favTracks) || !fav.length) await loadFavorites();
   if (!sameTracks(sug, sugTracks)) {
     sugTracks = sug;
@@ -279,7 +297,7 @@ async function toggleFavorite(track) {
   } catch (e) { /* ignore network hiccups */ }
 
   // Reflect the new state everywhere this track appears.
-  [favTracks, sugTracks, searchTracks, allTracks, queue].forEach((list) => {
+  [favTracks, sugTracks, searchTracks, allTracks, queue, ...playlists.map((p) => p.tracks)].forEach((list) => {
     const t = list.find((x) => x.id === track.id);
     if (t) t.is_favorite = makeFav;
   });
@@ -400,10 +418,12 @@ setVolume(80);
 // ---------------------------------------------------------------------------
 let browseView = "songs";
 let browseGroupOpen = false;
+let openPlaylist = null;  // the playlist showing, if any
 let browseScroll = 0;     // where the group list was, for coming back to it
 const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, ignorePunctuation: true });
 
 async function openBrowse() {
+  openPlaylist = null;
   $("browseOverlay").hidden = false;
   showBrowse("songs");
   try {
@@ -421,7 +441,8 @@ async function openBrowse() {
 }
 
 function browseBack() {
-  if (!browseGroupOpen) {
+  if (!browseGroupOpen || openPlaylist) {
+    openPlaylist = null;
     $("browseOverlay").hidden = true;
     return;
   }
@@ -459,6 +480,14 @@ function showBrowse(view) {
   grid.scrollTop = 0;
 }
 
+function showGroup(name, tracks) {
+  browseGroupOpen = true;
+  $("browseTabs").hidden = true;
+  $("browseGroup").hidden = false;
+  $("browseGroup").textContent = name;
+  showSongs(tracks);
+}
+
 function makeGroupTile({ name, tracks }) {
   // One song: a normal tile, so a tap plays it.
   const tile = makeTile(tracks[0], "group");
@@ -471,14 +500,10 @@ function makeGroupTile({ name, tracks }) {
   group.classList.add("group");
   group.classList.remove("playing");
   delete group.dataset.id;
-  group.querySelector(".tile-heart").remove();
+  group.querySelectorAll(".tile-heart, .tile-add").forEach((b) => b.remove());
   group.addEventListener("click", () => {
     browseScroll = $("browseGrid").scrollTop;
-    browseGroupOpen = true;
-    $("browseTabs").hidden = true;
-    $("browseGroup").hidden = false;
-    $("browseGroup").textContent = name;
-    showSongs(tracks);
+    showGroup(name, tracks);
   });
   return group;
 }
@@ -487,6 +512,88 @@ $("browseOpen").addEventListener("click", openBrowse);
 $("browseBack").addEventListener("click", browseBack);
 document.querySelectorAll(".browse-tab")
   .forEach((tab) => tab.addEventListener("click", () => showBrowse(tab.dataset.view)));
+
+// ---------------------------------------------------------------------------
+// Playlists
+// ---------------------------------------------------------------------------
+function makePlaylistTile(pl) {
+  const tile = document.createElement("button");
+  tile.className = "tile playlist";
+  const art = document.createElement("div");
+  art.className = "tile-art-wrap";
+  art.style.setProperty("--hue", parseInt(pl.id, 16) % 360);
+  art.textContent = pl.emoji;
+  const name = document.createElement("div");
+  name.className = "tile-title";
+  name.textContent = pl.name;
+  tile.append(art, name);
+  return tile;
+}
+
+function renderPlaylists() {
+  document.body.classList.toggle("no-playlists", !playlists.length);
+  $("plSection").hidden = !playlists.length;
+  $("plRail").replaceChildren(...playlists.map((pl) => {
+    const tile = makePlaylistTile(pl);
+    tile.addEventListener("click", () => playPlaylist(pl.id));
+    return tile;
+  }));
+}
+
+function playPlaylist(id) {
+  const pl = playlists.find((p) => p.id === id);
+  if (!pl) return;
+  openPlaylist = id;
+  $("browseOverlay").hidden = false;
+  showPlaylist();
+  if (pl.tracks.length) playFromContext(pl.tracks[0], "browse");
+}
+
+function showPlaylist() {
+  const pl = playlists.find((p) => p.id === openPlaylist);
+  if (!pl) return;
+  const scroll = $("browseGrid").scrollTop;
+  showGroup(pl.emoji + " " + pl.name, pl.tracks);
+  $("browseGrid").scrollTop = scroll;
+  if (!pl.tracks.length) {
+    $("browseGrid").innerHTML = '<div class="search-empty">Tap + on any song to put it here 🎶</div>';
+  }
+}
+
+let pickerTrack = null;
+
+function openPicker(track) {
+  pickerTrack = track;
+  $("pickerArt").src = artUrl(track, 200);
+  $("pickerTitle").textContent = track.title;
+  $("pickerGrid").replaceChildren(...playlists.map((pl) => {
+    const tile = makePlaylistTile(pl);
+    const showTick = () => tile.classList.toggle("ticked", pl.tracks.some((t) => t.id === track.id));
+    tile.addEventListener("click", async () => {
+      const add = !pl.tracks.some((t) => t.id === track.id);
+      tile.disabled = true;
+      try {
+        const r = await api.setInPlaylist(pl.id, track.id, add);
+        if (r.ok) pl.tracks = add ? [...pl.tracks, { ...track }] : pl.tracks.filter((t) => t.id !== track.id);
+      } catch (e) {
+        reconnect();
+      }
+      tile.disabled = false;
+      showTick();
+    });
+    showTick();
+    return tile;
+  }));
+  $("picker").hidden = false;
+}
+
+function closePicker() {
+  $("picker").hidden = true;
+  if (openPlaylist && !$("browseOverlay").hidden) showPlaylist();
+}
+
+$("pickerClose").addEventListener("click", closePicker);
+$("npsAdd").addEventListener("click", () => { if (current) openPicker(current); });
 
 // ---------------------------------------------------------------------------
 // Search overlay + on-screen keyboard
@@ -588,6 +695,7 @@ $("searchInput").addEventListener("input", (e) => {
 // ---------------------------------------------------------------------------
 async function init() {
   buildKeyboard();
+  renderPlaylists();
   updateNowPlaying();              // hides the bar until something plays
   await reconnect();
 }

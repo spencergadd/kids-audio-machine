@@ -13,6 +13,11 @@ Everything the UI needs is here:
   POST /api/favorites/<id>     -> add to favorites
   DEL  /api/favorites/<id>     -> remove from favorites
   PUT  /api/favorites          -> replace/reorder favorites {"ids": [...]}
+  GET  /parents                -> playlist editor, for a phone or computer
+  GET  /api/playlists          -> playlists with their tracks
+  POST /api/playlists          -> create {"name", "emoji"}
+  PATCH, DEL /api/playlists/<id>            -> rename, delete
+  PUT, DEL   /api/playlists/<id>/songs/<id> -> add, remove a song
   POST /api/played/<id>        -> record a play (for suggestions)
   POST /api/rescan             -> re-read the music folder
 """
@@ -57,6 +62,11 @@ def index():
     return current_app.send_static_file("index.html")
 
 
+@bp.route("/parents")
+def parents():
+    return current_app.send_static_file("parents.html")
+
+
 # ---------------------------------------------------------------------------
 # Data
 # ---------------------------------------------------------------------------
@@ -99,6 +109,54 @@ def reorder_favorites():
     if not isinstance(ids, list):
         return jsonify({"error": "ids must be a list"}), 400
     store.set_favorites([str(i) for i in ids])
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/playlists")
+def get_playlists():
+    favorites = set(store.favorites())
+    return jsonify([
+        {**p, "tracks": [_track_json(t, favorites) for t in map(library.get, p["tracks"]) if t]}
+        for p in store.playlists()
+    ])
+
+
+def _playlist_details() -> tuple[str, str] | None:
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return None
+    name = str(payload.get("name") or "").strip()
+    emoji = str(payload.get("emoji") or "🎵").strip()
+    return (name, emoji) if 0 < len(name) <= 40 and len(emoji) <= 16 else None
+
+
+@bp.route("/api/playlists", methods=["POST"])
+def add_playlist():
+    details = _playlist_details()
+    if details is None:
+        return jsonify({"error": "The name must be 1 to 40 letters long"}), 400
+    return jsonify(store.add_playlist(*details)), 201
+
+
+@bp.route("/api/playlists/<playlist_id>", methods=["PATCH", "DELETE"])
+def change_playlist(playlist_id):
+    if request.method == "DELETE":
+        found = store.delete_playlist(playlist_id)
+    else:
+        details = _playlist_details()
+        if details is None:
+            return jsonify({"error": "The name must be 1 to 40 letters long"}), 400
+        found = store.rename_playlist(playlist_id, *details)
+    return jsonify({"ok": True}) if found else (jsonify({"error": "unknown playlist"}), 404)
+
+
+@bp.route("/api/playlists/<playlist_id>/songs/<track_id>", methods=["PUT", "DELETE"])
+def change_playlist_song(playlist_id, track_id):
+    adding = request.method == "PUT"
+    if adding and library.get(track_id) is None:
+        return jsonify({"error": "unknown track"}), 404
+    if not store.set_in_playlist(playlist_id, track_id, adding):
+        return jsonify({"error": "unknown playlist"}), 404
     return jsonify({"ok": True})
 
 
