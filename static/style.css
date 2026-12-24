@@ -23,6 +23,9 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 
+/* Touchscreen only: hide the mouse pointer. */
+.kiosk, .kiosk * { cursor: none !important; }
+
 html, body {
   margin: 0;
   height: 100%;

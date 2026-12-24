@@ -15,6 +15,8 @@ StandardInput=tty
 StandardOutput=journal
 StandardError=journal
 Environment=XDG_RUNTIME_DIR=/run/user/__UID__
+# An invisible mouse pointer, since this is a touchscreen.
+Environment=XCURSOR_PATH=__APPDIR__/deploy/cursors XCURSOR_THEME=default
 # KAM_URL: where the player's server is, when it is not this machine.
 EnvironmentFile=-/etc/default/kids-audio
 # cage is a minimal single-app Wayland kiosk compositor (no desktop needed).

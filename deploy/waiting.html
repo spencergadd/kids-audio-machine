@@ -20,7 +20,7 @@
     async function check() {
       try {
         await fetch(url + "/api/status", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(5000) });
-        location.replace(url);
+        location.replace(url + "/?kiosk");
       } catch (e) {
         if (Date.now() - started > 60000) {
           document.getElementById("text").textContent = "Can't find the music. Ask a grown-up to check the Wi-Fi.";
