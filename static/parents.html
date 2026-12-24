@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Playlists - Kids Music</title>
+  <title>Kids Music - parents</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -26,10 +26,19 @@
     .songs { margin-top: 12px; }
     .songs label { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid #41444e; }
     .songs input { width: 22px; height: 22px; flex: none; }
+    .homerow { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .homerow label { flex: 1; display: flex; gap: 12px; align-items: center; font-weight: 700; }
+    .homerow input { width: 22px; height: 22px; }
+    .homerow button:disabled { opacity: .3; }
     #error { color: #ff9db6; min-height: 1.4em; }
   </style>
 </head>
 <body>
+  <h1>Home screen</h1>
+  <div class="card">
+    <div id="rows"></div>
+    <div class="muted">A row with nothing in it stays hidden. Hiding Favorites also removes the hearts.</div>
+  </div>
   <h1>Playlists</h1>
   <div id="lists"></div>
   <form class="card" id="form">
@@ -42,7 +51,7 @@
     </div>
   </form>
   <p id="error" role="alert"></p>
-  <p class="muted">The player picks up new playlists within about 5 minutes.</p>
+  <p class="muted">The player picks up changes within about 5 minutes.</p>
   <script src="parents.js"></script>
 </body>
 </html>

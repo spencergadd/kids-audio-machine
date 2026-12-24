@@ -53,7 +53,7 @@ server/            Python backend
   config.py          paths + settings (all overridable via env vars)
   library.py         scans music folder, reads ID3 tags
   artwork.py         embedded art → sidecar image → generated placeholder
-  store.py           favorites, playlists + play counts as JSON (atomic writes)
+  store.py           favorites, playlists, layout + play counts as JSON (atomic writes)
   suggestions.py     picks the "Suggested" rail
   routes.py          the HTTP API
   __main__.py        `python -m server` → runs waitress
@@ -112,14 +112,14 @@ Put an empty file named `.nokids` in a folder to hide it and its subfolders.
 Song/artist/album come from the mp3's tags. If a file has no title tag, the
 filename is used (a leading track number like `03 - ` is stripped).
 
-### Playlists
-Create, rename and delete playlists from a phone or computer at
+### Playlists and the home screen
+Create, rename and delete playlists, and choose which rows the home screen shows, from a phone or computer at
 `http://<server>:8080/parents`. The player has no link to that page, and it has
 no login.
 
 ### Setting favorites
 Tap the **♥** in the corner of any song tile (or the heart in the Now Playing
-bar). Starred songs appear in the **Favorites** rail. Tap again to remove.
+bar). Starred songs appear in the **Favorites** rail, which is hidden while it is empty. Tap again to remove.
 
 ---
 

@@ -176,6 +176,7 @@ body.no-np #main { height: calc(100% - 76px); }
   cursor: pointer;
 }
 .no-playlists .add-btn { display: none; }
+.no-favorites :is(.tile-heart, #npFav, #npsFav) { display: none; }
 .tile-title {
   margin: 10px 4px 0;
   font-size: 21px;
@@ -191,12 +192,6 @@ body.no-np #main { height: calc(100% - 76px); }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.empty-hint {
-  margin: 0 24px 10px;
-  font-size: 20px;
-  color: var(--muted);
 }
 
 /* ---------- Now playing ---------- */
@@ -528,7 +523,6 @@ body.no-np .browse { bottom: 0; }
   .rail { gap: 16px; padding: 8px 16px 10px; scroll-padding: 0 16px; }
   .tile-title { margin-top: 6px; font-size: 18px; white-space: nowrap; text-overflow: ellipsis; }
   .tile-artist { margin-top: 0; font-size: 15px; }
-  .empty-hint { margin: 4px 16px 8px; font-size: 18px; }
 
   /* Volume lives on the full-screen player at this size. */
   .np-volume { display: none; }

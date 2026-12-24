@@ -1,8 +1,10 @@
-/* Parents' page: create, rename, fill and delete playlists. */
+/* Parents' page: arrange the home screen; create, rename, fill and delete playlists. */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
 const ICONS = [..."🧹💃🎬🌙🚗🎉🎄🐶🦖👑🚀🌈🎸🛁🍎⚽"];
+const ROW_NAMES = { playlists: "🎧 Playlists", favorites: "⭐ Favorites", suggested: "✨ Suggested" };
+let layout = [];
 let playlists = [];
 let songs = [];
 let editing = null;     // id of the playlist being renamed
@@ -30,14 +32,33 @@ async function run(change) {
   $("error").textContent = "";
   try {
     await change();
-    [playlists, songs] = await Promise.all([call("GET", "playlists"), call("GET", "songs")]);
+    [layout, playlists, songs] =
+      await Promise.all(["layout", "playlists", "songs"].map((path) => call("GET", path)));
   } catch (e) {
     $("error").textContent = e.message;
   }
   render();
 }
 
+function saveLayout(change) {
+  const rows = layout.map((row) => ({ ...row }));
+  change(rows);
+  run(() => call("PUT", "layout", rows));
+}
+
+function renderLayout() {
+  const move = (i, by) => saveLayout((rows) => rows.splice(i + by, 0, ...rows.splice(i, 1)));
+  $("rows").replaceChildren(...layout.map((row, i) => el("div", { className: "homerow" },
+    el("label", {},
+      el("input", { type: "checkbox", checked: row.show,
+        onchange: (e) => { const show = e.target.checked; saveLayout((rows) => { rows[i].show = show; }); } }),
+      ROW_NAMES[row.id]),
+    el("button", { textContent: "↑", ariaLabel: "Move up", disabled: i === 0, onclick: () => move(i, -1) }),
+    el("button", { textContent: "↓", ariaLabel: "Move down", disabled: i === layout.length - 1, onclick: () => move(i, 1) }))));
+}
+
 function render() {
+  renderLayout();
   $("lists").replaceChildren(...playlists.map((pl) => {
     const card = el("div", { className: "card" },
       el("div", { className: "row" },

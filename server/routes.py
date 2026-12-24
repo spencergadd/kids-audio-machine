@@ -18,6 +18,7 @@ Everything the UI needs is here:
   POST /api/playlists          -> create {"name", "emoji"}
   PATCH, DEL /api/playlists/<id>            -> rename, delete
   PUT, DEL   /api/playlists/<id>/songs/<id> -> add, remove a song
+  GET, PUT /api/layout         -> home screen rows [{"id", "show"}], in order
   POST /api/played/<id>        -> record a play (for suggestions)
   POST /api/rescan             -> re-read the music folder
 """
@@ -28,7 +29,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from . import config
 from .artwork import get_art
 from .library import Track, library
-from .store import store
+from .store import HOME_ROWS, store
 from .suggestions import suggested
 
 bp = Blueprint("kam", __name__)
@@ -157,6 +158,25 @@ def change_playlist_song(playlist_id, track_id):
         return jsonify({"error": "unknown track"}), 404
     if not store.set_in_playlist(playlist_id, track_id, adding):
         return jsonify({"error": "unknown playlist"}), 404
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/layout")
+def get_layout():
+    return jsonify(store.layout())
+
+
+@bp.route("/api/layout", methods=["PUT"])
+def set_layout():
+    rows = request.get_json(silent=True)
+    try:
+        rows = [{"id": r["id"], "show": bool(r["show"])} for r in rows]
+        valid = sorted(r["id"] for r in rows) == sorted(HOME_ROWS)
+    except (TypeError, KeyError):
+        valid = False
+    if not valid:
+        return jsonify({"error": "Each row must be listed once"}), 400
+    store.set_layout(rows)
     return jsonify({"ok": True})
 
 

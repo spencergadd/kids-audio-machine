@@ -14,6 +14,7 @@ const api = {
   search: (q) => getJson("/api/search?q=" + encodeURIComponent(q)),
   addFav: (id) => fetch("/api/favorites/" + id, { method: "POST" }),
   delFav: (id) => fetch("/api/favorites/" + id, { method: "DELETE" }),
+  layout: () => getJson("/api/layout"),
   playlists: () => getJson("/api/playlists"),
   setInPlaylist: (pl, id, on) =>
     fetch("/api/playlists/" + pl + "/songs/" + id, { method: on ? "PUT" : "DELETE" }),
@@ -32,6 +33,7 @@ let favTracks = [];
 let sugTracks = [];
 let searchTracks = [];
 let allTracks = [];       // every song
+let layout = [];          // home screen rows, in order
 let playlists = [];       // each with its own tracks
 let browseTracks = [];    // songs shown on the All music screen
 
@@ -121,8 +123,28 @@ const sameTracks = (a, b) => a.length === b.length && a.every((t, i) => t.id ===
 async function loadFavorites() {
   favTracks = await api.favorites();
   renderRail($("favRail"), favTracks, "fav");
-  $("favEmpty").hidden = favTracks.length > 0;
-  $("favRail").hidden = favTracks.length === 0;
+  showRows();
+}
+
+// Rows with nothing in them stay hidden.
+function showRows() {
+  const sections = {
+    playlists: [$("plSection"), playlists],
+    favorites: [$("favSection"), favTracks],
+    suggested: [$("sugSection"), sugTracks],
+  };
+  layout.forEach(({ id, show }) => {
+    const [section, items] = sections[id];
+    section.hidden = !show || !items.length;
+  });
+  return sections;
+}
+
+function applyLayout() {
+  const sections = showRows();
+  layout.forEach(({ id }) => $("main").appendChild(sections[id][0]));
+  const favorites = layout.find((row) => row.id === "favorites");
+  document.body.classList.toggle("no-favorites", !favorites.show);
 }
 
 // ---------------------------------------------------------------------------
@@ -135,15 +157,21 @@ let lastTouch = 0;
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
 
 async function refresh() {
-  const [fav, sug, pls] = await Promise.all([api.favorites(), api.suggested(), api.playlists()]);
+  const [fav, sug, pls, rows] =
+    await Promise.all([api.favorites(), api.suggested(), api.playlists(), api.layout()]);
   if (JSON.stringify(pls) !== JSON.stringify(playlists)) {
     playlists = pls;
     renderPlaylists();
   }
-  if (!sameTracks(fav, favTracks) || !fav.length) await loadFavorites();
+  if (!sameTracks(fav, favTracks)) await loadFavorites();
   if (!sameTracks(sug, sugTracks)) {
     sugTracks = sug;
     renderRail($("sugRail"), sugTracks, "sug");
+    showRows();
+  }
+  if (JSON.stringify(rows) !== JSON.stringify(layout)) {
+    layout = rows;
+    applyLayout();
   }
 }
 
@@ -532,7 +560,7 @@ function makePlaylistTile(pl) {
 
 function renderPlaylists() {
   document.body.classList.toggle("no-playlists", !playlists.length);
-  $("plSection").hidden = !playlists.length;
+  showRows();
   $("plRail").replaceChildren(...playlists.map((pl) => {
     const tile = makePlaylistTile(pl);
     tile.addEventListener("click", () => playPlaylist(pl.id));

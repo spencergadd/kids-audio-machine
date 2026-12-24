@@ -214,6 +214,18 @@ class AppTests(unittest.TestCase):
     def test_22_parents_page(self):
         self.assertIn(b"New playlist", self.c.get("/parents").data)
 
+    # -- home screen layout ------------------------------------------------
+    def test_23_layout(self):
+        rows = self.c.get("/api/layout").get_json()
+        self.assertEqual([r["id"] for r in rows], ["playlists", "favorites", "suggested"])
+        self.assertTrue(all(r["show"] for r in rows))
+        rows = [rows[2], {"id": "favorites", "show": False}, rows[0]]
+        self.assertEqual(self.c.put("/api/layout", json=rows).status_code, 200)
+        self.assertEqual(self.c.get("/api/layout").get_json(), rows)
+        for bad in (None, {}, [], rows[:2], rows + rows[:1], [{"id": "x", "show": True}] * 3, [1, 2, 3]):
+            self.assertEqual(self.c.put("/api/layout", json=bad).status_code, 400)
+        self.assertEqual(self.c.get("/api/layout").get_json(), rows)
+
     # -- static page -------------------------------------------------------
     def test_13_index_served(self):
         r = self.c.get("/")
