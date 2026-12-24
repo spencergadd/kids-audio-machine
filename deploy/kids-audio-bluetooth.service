@@ -1,0 +1,13 @@
+[Unit]
+Description=Kids Audio Machine - keep the Bluetooth speaker connected
+Wants=bluetooth.service
+After=bluetooth.service user@__UID__.service
+
+[Service]
+User=__USER__
+ExecStart=/usr/bin/python3 __APPDIR__/deploy/bluetooth-speaker.py run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Kids Audio Machine - only one of the player and Spotify plays at a time
+After=kids-audio-spotify.service
+PartOf=kids-audio-spotify.service
+
+[Service]
+User=__USER__
+Environment=XDG_RUNTIME_DIR=/run/user/__UID__
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/__UID__/bus
+ExecStart=/usr/bin/python3 __APPDIR__/deploy/spotify-handoff.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=kids-audio-spotify.service

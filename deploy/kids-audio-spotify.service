@@ -1,0 +1,21 @@
+[Unit]
+Description=Kids Audio Machine - speaker for the Spotify app (Soloist)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=__USER__
+Environment=XDG_RUNTIME_DIR=/run/user/__UID__
+Environment="KAM_SPOTIFY_NAME=Kids Player"
+EnvironmentFile=-/etc/default/kids-audio
+StateDirectory=soloist
+StateDirectoryMode=0700
+CacheDirectory=soloist
+ExecStart=/opt/soloist/soloist --device-name ${KAM_SPOTIFY_NAME} --data-dir /var/lib/soloist \
+  --cache-dir /var/cache/soloist --cache-size 500 --ws 127.0.0.1:8091
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

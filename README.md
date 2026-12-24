@@ -190,6 +190,38 @@ which cannot turn the Pi off, so it asks `deploy/power-helper.py` on the Pi. Tha
 listens on `127.0.0.1:8090` only and accepts requests only from the player
 (`KAM_URL`).
 
+### Bluetooth speaker
+Put the speaker in pairing mode (for an Amazon Echo, say "Alexa, pair"), then run
+this on the Pi with part of the speaker's name:
+
+```bash
+./deploy/setup-bluetooth.sh echo
+```
+
+`kids-audio-bluetooth` keeps it connected, and sound goes to the wired output
+while it is away. Pair within a few feet; walls shorten the range a lot.
+
+If an Echo pairs but makes no sound, it may think the Pi is *its* speaker. Remove
+"Kids Player" in the Alexa app and `bluetoothctl remove <address>` on the Pi, then
+pair again. If it is still silent, unplug the Echo for 30 seconds. `deploy/bluetooth-roles.lua` prevents this for new pairings.
+
+### Spotify
+The Pi can also be a speaker in the Spotify app, using
+[Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's
+own program for this. The kids' player and Spotify never play together: whichever
+starts last pauses the other. (Playback itself is not tested yet.)
+
+1. With a Spotify Premium account, create a Soloist API key at
+   <https://developer.spotify.com/dashboard/soloist>.
+2. On the Pi, run `./deploy/setup-spotify.sh` and paste the key when asked.
+3. In the Spotify app on the same Wi-Fi, open the speaker list and pick
+   **Kids Player**. Set `KAM_SPOTIFY_NAME` to change the name.
+
+Each Soloist build stops working after 90 days, so a timer checks for a new one
+every Sunday (`kids-audio-spotify-update.timer`). Soloist needs Debian 13's C
+library; on Debian 12 the installer puts a private copy in `/opt/soloist/libc`
+and leaves the system's own alone. The key and login are in `/var/lib/soloist`.
+
 ### Already running the Pi OS **Desktop**? Simpler alternative
 If you prefer the full desktop image, you can skip `cage`. Autostart Chromium
 in kiosk mode instead:
@@ -220,6 +252,7 @@ EOF
 | `KAM_RESCAN_MINUTES`| `0`                | Look for new music this often (0 = only at startup) |
 | `KAM_URL`           | local server       | Server the screen connects to            |
 | `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never) |
+| `KAM_SPOTIFY_NAME`  | `Kids Player`      | Name shown in the Spotify app            |
 | `KAM_SUGGESTED_COUNT`| `24`              | Tiles in the Suggested rail              |
 | `KAM_SEARCH_LIMIT`  | `60`               | Max search results                       |
 | `KAM_ART_SIZE`      | `320`              | Default album image size (px)            |
@@ -254,6 +287,8 @@ music/data folder, no network.
   `journalctl -u kids-audio-kiosk -f` and `systemctl status kids-audio-server`.
 - **Stuck on "Getting the music ready"** → the Pi can't reach the server. Check
   Wi-Fi and `KAM_URL` in `/etc/default/kids-audio`.
+- **Not in the Spotify app** → the phone must be on the same Wi-Fi. Check
+  `journalctl -u kids-audio-spotify -n 30`.
 - **Wrong/ugly cover** → embed proper art in the mp3, or drop a `cover.jpg` in
   the album folder; delete the `data/art/` cache to force a rebuild.
 ```

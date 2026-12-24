@@ -1,0 +1,8 @@
+[Unit]
+Description=Kids Audio Machine - update Spotify Soloist
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=__APPDIR__/deploy/soloist-update.sh
