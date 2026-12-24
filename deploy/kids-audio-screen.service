@@ -1,0 +1,14 @@
+[Unit]
+Description=Kids Audio Machine - turn the screen off when idle
+
+[Service]
+User=__USER__
+SupplementaryGroups=video input
+# KAM_SCREEN_OFF_MINUTES: how long to wait (default 5, 0 = never).
+EnvironmentFile=-/etc/default/kids-audio
+ExecStart=/usr/bin/python3 __APPDIR__/deploy/screen-timeout.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

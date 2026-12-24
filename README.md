@@ -130,9 +130,11 @@ The installer:
 - installs **chromium**, **cage** (a tiny single-app kiosk compositor — no full
   desktop required), **pipewire** (audio), and fonts;
 - creates the Python venv and installs dependencies;
-- installs and enables two systemd services:
-  - `kids-audio-server` — the web server, and
-  - `kids-audio-kiosk` — Chromium fullscreen via cage, started after the server.
+- installs and enables three systemd services:
+  - `kids-audio-server` — the web server,
+  - `kids-audio-kiosk` — Chromium fullscreen via cage, started after the server, and
+  - `kids-audio-screen` — turns the screen off when nobody is touching it. Music
+    keeps playing, and the touch that wakes the screen does not press anything.
 
 ### Server on another machine
 
@@ -198,6 +200,7 @@ EOF
 | `KAM_PORT`          | `8080`             | Port                                     |
 | `KAM_RESCAN_MINUTES`| `0`                | Look for new music this often (0 = only at startup) |
 | `KAM_URL`           | local server       | Server the screen connects to            |
+| `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never) |
 | `KAM_SUGGESTED_COUNT`| `24`              | Tiles in the Suggested rail              |
 | `KAM_SEARCH_LIMIT`  | `60`               | Max search results                       |
 | `KAM_ART_SIZE`      | `320`              | Default album image size (px)            |

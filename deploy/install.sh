@@ -45,10 +45,10 @@ if [ $SCREEN = 1 ]; then
   # the emoji font draws the icons.
   chromium=chromium
   apt-cache show chromium >/dev/null 2>&1 || chromium=chromium-browser
-  packages+=("$chromium" cage pipewire pipewire-pulse wireplumber fonts-noto-color-emoji)
+  packages+=("$chromium" python3 cage pipewire pipewire-pulse wireplumber fonts-noto-color-emoji)
 fi
 sudo apt-get install -y "${packages[@]}"
-chmod +x "$APPDIR"/deploy/*.sh
+chmod +x "$APPDIR"/deploy/*.sh "$APPDIR"/deploy/*.py
 
 if [ $SERVER = 1 ]; then
   echo "==> Setting up the server…"
@@ -69,8 +69,10 @@ if [ $SCREEN = 1 ]; then
   sudo sed -i '/^KAM_URL=/d' "$CONF"
   [ -z "$URL" ] || echo "KAM_URL=$URL" | sudo tee -a "$CONF" >/dev/null
   render kids-audio-kiosk.service
+  render kids-audio-screen.service
   sudo systemctl daemon-reload
-  sudo systemctl reenable kids-audio-kiosk.service
+  sudo systemctl reenable kids-audio-kiosk.service kids-audio-screen.service
+  sudo systemctl restart kids-audio-screen.service
   # Keep the user's sound service running without a login.
   sudo loginctl enable-linger "$RUN_USER"
   XDG_RUNTIME_DIR="/run/user/$RUN_UID" systemctl --user enable --now pipewire pipewire-pulse wireplumber || true
