@@ -1,0 +1,16 @@
+[Unit]
+Description=Kids Audio Machine - lets the player turn this machine off
+
+[Service]
+# Runs as root, because turning the machine off needs it. Listens on 127.0.0.1 only.
+EnvironmentFile=-/etc/default/kids-audio
+ExecStart=/usr/bin/python3 -I __APPDIR__/deploy/power-helper.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

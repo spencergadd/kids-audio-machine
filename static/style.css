@@ -69,6 +69,38 @@ html, body {
 .browse-pill { margin-left: auto; margin-right: 14px; background: var(--fun); color: #2b2200; }
 .mag { margin-right: 6px; }
 
+/* ---------- Power (touchscreen only) ---------- */
+.power { display: none; }
+.kiosk .power {
+  display: block;
+  width: 48px; height: 48px;
+  margin-left: 14px; padding: 0;
+  border: none; border-radius: 50%;
+  background: var(--btn);
+  touch-action: none;
+}
+.power svg {
+  display: block; width: 100%; height: 100%;
+  fill: none; stroke: var(--muted); stroke-width: 3; stroke-linecap: round;
+  pointer-events: none;
+}
+.power-ring {
+  stroke: var(--heart); stroke-width: 4; stroke-dasharray: 100; stroke-dashoffset: 100;
+  stroke-linecap: butt;
+  transform: rotate(-90deg); transform-origin: center;
+}
+.power.holding .power-ring { stroke-dashoffset: 0; transition: stroke-dashoffset 3s linear; }
+.power-ask { align-items: center; justify-content: center; gap: 14px; z-index: 90; }
+.power-moon { font-size: 90px; line-height: 1; }
+.power-title { font-size: 36px; font-weight: 800; }
+.power-choices { display: flex; align-items: center; gap: 28px; margin-top: 18px; }
+.power-choices button {
+  font: inherit; font-size: 24px; font-weight: 700;
+  padding: 20px 34px; border: none; border-radius: 999px; color: var(--accent-ink);
+}
+.power-no { background: var(--accent); }
+.power-yes { background: var(--btn); }
+
 /* ---------- Main scroll area ---------- */
 #main {
   height: calc(100% - 76px - var(--np-height));

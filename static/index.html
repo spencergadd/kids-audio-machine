@@ -17,6 +17,12 @@
     <button id="searchOpen" class="search-pill" aria-label="Search for a song">
       <span class="mag">🔍</span> Search
     </button>
+    <button id="powerHold" class="power" aria-label="Hold to turn off">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="power-ring" cx="24" cy="24" r="21" pathLength="100"/>
+        <path d="M24 13v11M17 17.5a10 10 0 1 0 14 0"/>
+      </svg>
+    </button>
   </header>
 
   <main id="main">
@@ -149,6 +155,18 @@
     </div>
     <div class="search-results" id="searchResults"></div>
     <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <!-- Turn the machine off (touchscreen only) -->
+  <div class="overlay power-ask" id="powerAsk" hidden>
+    <div class="power-moon">🌙</div>
+    <div class="power-title">Turn off?</div>
+    <div class="power-choices">
+      <button id="powerNo" class="power-no">🎵 Keep playing</button>
+      <form method="post" action="http://127.0.0.1:8090/off">
+        <button class="power-yes">Turn off</button>
+      </form>
+    </div>
   </div>
 
   <div class="offline" id="offline" role="status" hidden>🔌 Can't reach the music. Trying again…</div>

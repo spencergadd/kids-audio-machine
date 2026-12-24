@@ -719,6 +719,39 @@ $("searchInput").addEventListener("input", (e) => {
 });
 
 // ---------------------------------------------------------------------------
+// Power: hold the button, then confirm. deploy/power-helper.py does the rest.
+// ---------------------------------------------------------------------------
+const POWER_HOLD_MS = 3000;     // matches .power.holding in style.css
+const POWER_ASK_MS = 15000;
+let powerTimer = null;
+
+function holdPower(e) {
+  e.preventDefault();
+  clearTimeout(powerTimer);
+  $("powerHold").classList.add("holding");
+  powerTimer = setTimeout(() => {
+    releasePower();
+    $("powerAsk").hidden = false;
+    powerTimer = setTimeout(closePowerAsk, POWER_ASK_MS);
+  }, POWER_HOLD_MS);
+}
+function releasePower() {
+  if (!$("powerHold").classList.contains("holding")) return;
+  clearTimeout(powerTimer);
+  $("powerHold").classList.remove("holding");
+}
+function closePowerAsk() {
+  clearTimeout(powerTimer);
+  $("powerAsk").hidden = true;
+}
+
+$("powerHold").addEventListener("pointerdown", holdPower);
+["pointerup", "pointercancel", "pointerleave"]
+  .forEach((type) => $("powerHold").addEventListener(type, releasePower));
+$("powerHold").addEventListener("contextmenu", (e) => e.preventDefault());
+$("powerNo").addEventListener("click", closePowerAsk);
+
+// ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
 async function init() {

@@ -70,9 +70,11 @@ if [ $SCREEN = 1 ]; then
   [ -z "$URL" ] || echo "KAM_URL=$URL" | sudo tee -a "$CONF" >/dev/null
   render kids-audio-kiosk.service
   render kids-audio-screen.service
+  render kids-audio-power.service
+  sudo install -D -m 755 "$APPDIR/deploy/screen-dark.sh" /usr/lib/systemd/system-shutdown/kids-audio-screen
   sudo systemctl daemon-reload
-  sudo systemctl reenable kids-audio-kiosk.service kids-audio-screen.service
-  sudo systemctl restart kids-audio-screen.service
+  sudo systemctl reenable kids-audio-kiosk.service kids-audio-screen.service kids-audio-power.service
+  sudo systemctl restart kids-audio-screen.service kids-audio-power.service
   # Keep the user's sound service running without a login.
   sudo loginctl enable-linger "$RUN_USER"
   XDG_RUNTIME_DIR="/run/user/$RUN_UID" systemctl --user enable --now pipewire pipewire-pulse wireplumber || true

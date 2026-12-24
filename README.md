@@ -138,11 +138,12 @@ The installer:
 - installs **chromium**, **cage** (a tiny single-app kiosk compositor — no full
   desktop required), **pipewire** (audio), and fonts;
 - creates the Python venv and installs dependencies;
-- installs and enables three systemd services:
+- installs and enables four systemd services:
   - `kids-audio-server` — the web server,
-  - `kids-audio-kiosk` — Chromium fullscreen via cage, started after the server, and
+  - `kids-audio-kiosk` — Chromium fullscreen via cage, started after the server,
   - `kids-audio-screen` — turns the screen off when nobody is touching it. Music
-    keeps playing, and the touch that wakes the screen does not press anything.
+    keeps playing, and the touch that wakes the screen does not press anything, and
+  - `kids-audio-power` — lets the player turn the Pi off.
 
 ### Server on another machine
 
@@ -178,6 +179,16 @@ sudo systemctl restart kids-audio-server
 # start the screen now (also auto-starts on every boot):
 sudo systemctl start kids-audio-kiosk
 ```
+
+### Turning the Pi off
+Hold the power button at the top right of the player for 3 seconds, then tap
+**Turn off**. Wait about 10 seconds before unplugging. To turn the Pi back on,
+unplug it and plug it in again.
+
+The button shows only on the Pi's own screen. The page comes from the server,
+which cannot turn the Pi off, so it asks `deploy/power-helper.py` on the Pi. That
+listens on `127.0.0.1:8090` only and accepts requests only from the player
+(`KAM_URL`).
 
 ### Already running the Pi OS **Desktop**? Simpler alternative
 If you prefer the full desktop image, you can skip `cage`. Autostart Chromium
