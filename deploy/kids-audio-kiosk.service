@@ -1,7 +1,7 @@
 [Unit]
 Description=Kids Audio Machine - kiosk display (Chromium via cage)
-After=kids-audio-server.service systemd-user-sessions.service
-Wants=kids-audio-server.service
+After=kids-audio-server.service systemd-user-sessions.service getty@tty1.service
+Conflicts=getty@tty1.service
 ConditionPathExists=/dev/tty1
 
 [Service]
@@ -15,8 +15,8 @@ StandardInput=tty
 StandardOutput=journal
 StandardError=journal
 Environment=XDG_RUNTIME_DIR=/run/user/__UID__
-# Don't open the browser until the web server is actually answering.
-ExecStartPre=__APPDIR__/deploy/wait-for-server.sh
+# KAM_URL: where the player's server is, when it is not this machine.
+EnvironmentFile=-/etc/default/kids-audio
 # cage is a minimal single-app Wayland kiosk compositor (no desktop needed).
 ExecStart=/usr/bin/cage -- __APPDIR__/deploy/kiosk-launch.sh
 Restart=on-failure
@@ -25,4 +25,4 @@ TTYReset=yes
 TTYVHangup=yes
 
 [Install]
-WantedBy=graphical.target
+WantedBy=multi-user.target

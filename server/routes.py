@@ -8,7 +8,7 @@ Everything the UI needs is here:
   GET  /api/search?q=...       -> search results
   GET  /api/track/<id>         -> one track (with is_favorite)
   GET  /api/art/<id>?size=320  -> album image (jpeg)
-  GET  /api/audio/<id>         -> the mp3 (supports range/seek)
+  GET  /api/audio/<id>         -> the song (supports range/seek)
   POST /api/favorites/<id>     -> add to favorites
   DEL  /api/favorites/<id>     -> remove from favorites
   PUT  /api/favorites          -> replace/reorder favorites {"ids": [...]}
@@ -169,4 +169,4 @@ def audio(track_id):
     if path is None or not path.exists():
         return jsonify({"error": "unknown track"}), 404
     # conditional=True enables HTTP range requests so the player can seek.
-    return send_file(path, mimetype="audio/mpeg", conditional=True)
+    return send_file(path, mimetype=config.AUDIO_TYPES[path.suffix.lower()], conditional=True)

@@ -1,7 +1,7 @@
 """Produce a square album image for every track.
 
 Resolution order:
-  1. Art embedded in the mp3's ID3 tag (APIC frame).
+  1. Art embedded in the audio file.
   2. A sidecar image next to the file: cover.jpg / folder.jpg / front.png ...
   3. A generated, colorful placeholder based on the song title.
 
@@ -19,7 +19,7 @@ from mutagen import File as MutagenFile
 from PIL import Image, ImageDraw, ImageFont
 
 from . import config
-from .library import Track
+from .library import Track, embedded_art
 
 _lock = threading.Lock()
 
@@ -89,22 +89,9 @@ def _load_source_image(track: Track) -> Image.Image | None:
 
 def _embedded_art_bytes(path: Path) -> bytes | None:
     try:
-        audio = MutagenFile(path)
-        if audio is None or audio.tags is None:
-            return None
-        tags = audio.tags
-        if hasattr(tags, "getall"):
-            frames = tags.getall("APIC")
-            if frames:
-                # Prefer the front-cover picture (type 3) when present.
-                frames.sort(key=lambda f: 0 if getattr(f, "type", 0) == 3 else 1)
-                return frames[0].data
-        pics = getattr(tags, "pictures", None)
-        if pics:
-            return pics[0].data
+        return embedded_art(MutagenFile(path))
     except Exception:
         return None
-    return None
 
 
 # ----------------------------------------------------------------------------

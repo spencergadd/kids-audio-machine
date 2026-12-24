@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Kids Music</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-content: center; text-align: center; gap: 12px;
+           background: #26282e; color: #f1f0f5; font: 700 28px system-ui, sans-serif; cursor: none; }
+    .note { font-size: 80px; animation: bob 1.6s ease-in-out infinite alternate; }
+    @keyframes bob { to { transform: translateY(-14px); } }
+  </style>
+</head>
+<body>
+  <div class="note">🎵</div>
+  <div id="text">Getting the music ready…</div>
+  <script>
+    const url = decodeURIComponent(location.hash.slice(1));
+    const started = Date.now();
+    async function check() {
+      try {
+        await fetch(url + "/api/status", { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(5000) });
+        location.replace(url);
+      } catch (e) {
+        if (Date.now() - started > 60000) {
+          document.getElementById("text").textContent = "Can't find the music. Ask a grown-up to check the Wi-Fi.";
+        }
+        setTimeout(check, 2000);
+      }
+    }
+    check();
+  </script>
+</body>
+</html>

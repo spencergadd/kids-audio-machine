@@ -18,14 +18,19 @@ EOF
   exit 1
 fi
 
-echo "Available audio outputs (sinks):"
-echo
-wpctl status | sed -n '/Sinks:/,/Sources:/p' | grep -E '^\s+[*]?\s+[0-9]+\.' || true
-echo
-read -rp "Enter the ID number of your USB speaker: " SINK_ID
+list_sinks() {  # "71. Built-in Audio Stereo [vol: 0.40]", current one marked with *
+  wpctl status | sed -n '/Sinks:/,/\(endpoints\|Sources\):/p' | grep -oE '(\* +)?[0-9]+\. .*' | tr -s ' '
+}
 
-if ! [[ "$SINK_ID" =~ ^[0-9]+$ ]]; then
-  echo "That wasn't a number. Aborting." >&2
+echo "Available audio outputs (* = in use now):"
+echo
+list_sinks
+echo
+SINK_ID="${1:-}"
+[ -n "$SINK_ID" ] || read -rp "Enter the ID number of your USB speaker: " SINK_ID
+
+if ! list_sinks | grep -qE "(^|\* )$SINK_ID\. "; then
+  echo "There is no output with that number." >&2
   exit 1
 fi
 

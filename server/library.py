@@ -1,18 +1,20 @@
-"""Scan the music folder and read tags from each .mp3.
+"""Scan the music folder and read tags from each audio file.
 
 The library is held in memory as a dict of {track_id: Track}. A rescan is
-cheap for a few thousand files and can be triggered from the API, so new
-songs appear without restarting the service.
+cheap because unchanged files are not re-read. It can be triggered from the API
+or run on a timer, so new songs appear without restarting the service.
 """
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 import threading
+import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
 from mutagen import File as MutagenFile
-from mutagen.id3 import ID3
 
 from . import config
 
@@ -42,9 +44,16 @@ def _clean(value: str | None) -> str:
     return value.strip() if value and value.strip() else ""
 
 
+# Some albums include blank tracks between songs.
+_SILENCE = re.compile(r"^[\[(]?silence[\])]?$", re.IGNORECASE)
+
+
 def _title_from_filename(path: Path) -> str:
     # "03 - The Wheels on the Bus.mp3" -> "The Wheels on the Bus"
     stem = path.stem
+    numbered = re.match(r"\d+\.\s+(.+)", stem)
+    if numbered:
+        return numbered[1]
     for sep in (" - ", "_-_", "-"):
         if sep in stem:
             head, _, tail = stem.partition(sep)
@@ -70,10 +79,10 @@ def _read_one(path: Path, music_dir: Path) -> Track | None:
                 duration = float(getattr(audio.info, "length", 0.0) or 0.0)
             tags = audio.tags
             if tags is not None:
-                title = _clean(_first(tags, "TIT2", "title"))
-                artist = _clean(_first(tags, "TPE1", "artist"))
-                album = _clean(_first(tags, "TALB", "album"))
-                has_art = _has_embedded_art(tags)
+                title = _clean(_first(tags, "TIT2", "title", "\xa9nam"))
+                artist = _clean(_first(tags, "TPE1", "artist", "\xa9ART"))
+                album = _clean(_first(tags, "TALB", "album", "\xa9alb"))
+            has_art = embedded_art(audio) is not None
     except Exception:
         # Corrupt or unusual file: fall back to filename, still playable.
         pass
@@ -96,37 +105,44 @@ def _read_one(path: Path, music_dir: Path) -> Track | None:
     )
 
 
-def _first(tags, id3_key: str, easy_key: str):
-    """Read a tag whether `tags` is an ID3 object or an easy-style dict."""
-    # ID3 frames (full MP3 tags)
-    try:
-        frame = tags.get(id3_key)
-        if frame is not None:
-            text = getattr(frame, "text", None)
-            if text:
-                return str(text[0])
-    except Exception:
-        pass
-    # Easy/dict-style
-    try:
-        value = tags.get(easy_key)
+def _first(tags, *keys: str) -> str | None:
+    """First non-empty value among `keys`, for ID3, Vorbis and MP4 tags."""
+    for key in keys:
+        try:
+            value = tags.get(key)
+        except Exception:
+            continue
+        value = getattr(value, "text", value)  # ID3 frames keep it in .text
+        if isinstance(value, (list, tuple)):
+            value = value[0] if value else None
         if value:
-            return str(value[0]) if isinstance(value, list) else str(value)
-    except Exception:
-        pass
+            return str(value)
     return None
 
 
-def _has_embedded_art(tags) -> bool:
-    try:
-        if isinstance(tags, ID3) or hasattr(tags, "getall"):
-            return bool(tags.getall("APIC"))
-    except Exception:
-        pass
-    try:
-        return bool(getattr(tags, "pictures", None))  # FLAC-style, harmless
-    except Exception:
-        return False
+def embedded_art(audio) -> bytes | None:
+    """The cover stored inside an audio file, preferring the front cover."""
+    tags = audio.tags
+    if hasattr(tags, "getall"):                      # mp3
+        pictures = tags.getall("APIC")
+    else:
+        pictures = getattr(audio, "pictures", None)  # flac
+    if pictures:
+        return min(pictures, key=lambda p: p.type != 3).data
+    if tags and "covr" in tags:                      # m4a
+        return bytes(tags["covr"][0])
+    return None
+
+
+def _audio_files(music_dir: Path):
+    for folder, subfolders, names in os.walk(music_dir):
+        if config.HIDE_MARKER in names:
+            subfolders.clear()
+            continue
+        subfolders.sort()
+        for name in sorted(names):
+            if Path(name).suffix.lower() in config.AUDIO_TYPES and not name.startswith("._"):
+                yield Path(folder) / name
 
 
 class Library:
@@ -134,23 +150,44 @@ class Library:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
+        self._scan_lock = threading.Lock()
         self._tracks: dict[str, Track] = {}
+        self._seen: dict[Path, tuple[tuple[int, int], Track]] = {}
 
     def scan(self) -> int:
         music_dir = config.MUSIC_DIR
-        found: dict[str, Track] = {}
-        if music_dir.exists():
-            for path in sorted(music_dir.rglob("*")):
-                if not path.is_file():
+        with self._scan_lock:
+            seen = {}
+            for path in _audio_files(music_dir):
+                try:
+                    info = path.stat()
+                except OSError:
                     continue
-                if path.suffix.lower() not in config.AUDIO_EXTENSIONS:
+                version = (info.st_mtime_ns, info.st_size)
+                known = self._seen.get(path)
+                if known and known[0] == version:
+                    seen[path] = known
                     continue
                 track = _read_one(path, music_dir)
                 if track is not None:
-                    found[track.id] = track
+                    seen[path] = (version, track)
+            self._seen = seen
+            found = {t.id: t for _, t in seen.values() if not _SILENCE.match(t.title)}
         with self._lock:
             self._tracks = found
         return len(found)
+
+    def scan_every(self, minutes: float) -> None:
+        """Rescan in the background for as long as the process runs."""
+        def loop() -> None:
+            while True:
+                time.sleep(minutes * 60)
+                try:
+                    self.scan()
+                except Exception as exc:
+                    print(f"rescan failed: {exc}", flush=True)
+
+        threading.Thread(target=loop, daemon=True, name="rescan").start()
 
     def all(self) -> list[Track]:
         with self._lock:

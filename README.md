@@ -1,7 +1,8 @@
 # Kids Audio Machine 🎵
 
-A simple, kid-friendly music player for a Raspberry Pi 4 with an 8" touchscreen
-and a USB speaker. Big album-cover buttons, no menus to get lost in.
+A simple, kid-friendly music player for a Raspberry Pi 4 with a 7" 800x480
+touchscreen and a USB speaker (larger screens such as 1280x800 work too).
+Big album-cover buttons, no menus to get lost in.
 
 - **⭐ Favorites** — a left/right scrollable rail of the songs you've starred.
 - **✨ Suggested** — a rail that surfaces familiar + fresh songs, refreshed daily.
@@ -9,7 +10,7 @@ and a USB speaker. Big album-cover buttons, no menus to get lost in.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
 - **Auto-advance**: when a song ends, the next one in the rail plays automatically.
 
-You supply the `.mp3` files. Album art is used if present; if not, the app
+You supply the music (`.mp3`, `.flac`, `.m4a`, `.ogg` or `.opus`). Album art is used if present; if not, the app
 draws a colorful placeholder automatically.
 
 ---
@@ -34,6 +35,13 @@ Minimal moving parts, minimal bloat:
 - The **server** just serves JSON, album images, and the mp3 bytes (with HTTP
   range support so the seek bar works).
 - State is two small JSON files in `data/` — no database.
+
+### Where the server runs
+
+Either everything runs on the Pi, or the server runs next to your music library
+on another machine and the Pi is only the screen and speaker. In the second
+setup, favorites and play counts live on the server. If the network drops, the
+player says so, then resumes the song when the connection returns.
 
 ### Project layout
 
@@ -77,7 +85,7 @@ To preview it from your phone on the same Wi-Fi:
 
 ## Adding your music and album art
 
-1. Copy `.mp3` files into the `music/` folder. Sub-folders are fine and
+1. Copy music files into the `music/` folder. Sub-folders are fine and
    encouraged (e.g. `music/Artist/Album/01 - Song.mp3`).
 2. Tell the app to pick up changes — either restart the server, tap nothing
    special, or run `curl -X POST localhost:8080/api/rescan`.
@@ -93,6 +101,9 @@ To preview it from your phone on the same Wi-Fi:
 
 So you never *need* artwork, but you can add it any time by embedding it or by
 dropping a `cover.jpg` next to the songs.
+
+### Hiding music from the kids' player
+Put an empty file named `.nokids` in a folder to hide it and its subfolders.
 
 ### Titles & names
 Song/artist/album come from the mp3's tags. If a file has no title tag, the
@@ -123,7 +134,29 @@ The installer:
   - `kids-audio-server` — the web server, and
   - `kids-audio-kiosk` — Chromium fullscreen via cage, started after the server.
 
-Then finish two steps it prints:
+### Server on another machine
+
+On a Debian machine that can see the music:
+
+```bash
+./deploy/install.sh --server
+sudo nano /etc/default/kids-audio
+```
+
+```
+KAM_HOST=0.0.0.0
+KAM_MUSIC_DIR=/path/to/music
+KAM_RESCAN_MINUTES=5
+```
+
+Restart it with `sudo systemctl restart kids-audio-server`. There is no login, so
+keep it on your home network. Then, on the Pi:
+
+```bash
+./deploy/install.sh --screen http://SERVER:8080
+```
+
+### Finishing up on the Pi
 
 ```bash
 # 1. add your music, then:
@@ -159,16 +192,18 @@ EOF
 
 | Variable            | Default            | Meaning                                  |
 |---------------------|--------------------|------------------------------------------|
-| `KAM_MUSIC_DIR`     | `./music`          | Folder scanned for `.mp3` files          |
+| `KAM_MUSIC_DIR`     | `./music`          | Folder scanned for music                 |
 | `KAM_DATA_DIR`      | `./data`           | Favorites, play counts, art cache        |
 | `KAM_HOST`          | `127.0.0.1`        | Bind address (`0.0.0.0` for LAN access)  |
 | `KAM_PORT`          | `8080`             | Port                                     |
+| `KAM_RESCAN_MINUTES`| `0`                | Look for new music this often (0 = only at startup) |
+| `KAM_URL`           | local server       | Server the screen connects to            |
 | `KAM_SUGGESTED_COUNT`| `24`              | Tiles in the Suggested rail              |
 | `KAM_SEARCH_LIMIT`  | `60`               | Max search results                       |
 | `KAM_ART_SIZE`      | `320`              | Default album image size (px)            |
 
-On the Pi these live in `deploy/kids-audio-server.service`. To keep music on a
-USB stick, point `KAM_MUSIC_DIR` at its mount path and restart the service.
+Set these in `/etc/default/kids-audio`, then restart the services. To keep music
+on a USB stick, point `KAM_MUSIC_DIR` at its mount path.
 
 ---
 
@@ -193,8 +228,10 @@ music/data folder, no network.
 - **Songs don't appear** → check they're under `KAM_MUSIC_DIR`, then
   `curl -X POST localhost:8080/api/rescan`. Watch logs with
   `journalctl -u kids-audio-server -f`.
-- **Blank screen on boot** → the kiosk waits up to 60s for the server. Check
+- **Blank screen on boot** → check
   `journalctl -u kids-audio-kiosk -f` and `systemctl status kids-audio-server`.
+- **Stuck on "Getting the music ready"** → the Pi can't reach the server. Check
+  Wi-Fi and `KAM_URL` in `/etc/default/kids-audio`.
 - **Wrong/ugly cover** → embed proper art in the mp3, or drop a `cover.jpg` in
   the album folder; delete the `data/art/` cache to force a rebuild.
 ```

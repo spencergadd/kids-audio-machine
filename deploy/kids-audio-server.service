@@ -12,6 +12,8 @@ Environment=KAM_HOST=127.0.0.1
 Environment=KAM_PORT=8080
 Environment=KAM_MUSIC_DIR=__APPDIR__/music
 Environment=KAM_DATA_DIR=__APPDIR__/data
+# Settings for this machine; these override the lines above.
+EnvironmentFile=-/etc/default/kids-audio
 ExecStart=__APPDIR__/.venv/bin/python -m server
 Restart=on-failure
 RestartSec=3

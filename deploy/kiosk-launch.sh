@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Launch Chromium in kiosk mode, pointed at the local server.
+# Launch Chromium in kiosk mode. It opens a waiting page, which switches to the
+# player as soon as the server answers.
 # Run by cage (see kids-audio-kiosk.service). Edit the URL/flags here.
 set -euo pipefail
 
 URL="${KAM_URL:-http://127.0.0.1:8080}"
+WAITING="file://$(cd "$(dirname "$0")" && pwd)/waiting.html#$URL"
 
 # Chromium's package/binary name varies across Raspberry Pi OS releases.
 BROWSER=""
@@ -20,7 +22,7 @@ PROFILE="$(mktemp -d)"
 trap 'rm -rf "$PROFILE"' EXIT
 
 exec "$BROWSER" \
-  --kiosk "$URL" \
+  --kiosk "$WAITING" \
   --user-data-dir="$PROFILE" \
   --ozone-platform=wayland \
   --enable-features=OverlayScrollbar \

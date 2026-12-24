@@ -2,10 +2,15 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+async function getJson(url) {
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
 const api = {
-  favorites: () => fetch("/api/favorites").then((r) => r.json()),
-  suggested: () => fetch("/api/suggested").then((r) => r.json()),
-  search: (q) => fetch("/api/search?q=" + encodeURIComponent(q)).then((r) => r.json()),
+  favorites: () => getJson("/api/favorites"),
+  suggested: () => getJson("/api/suggested"),
+  search: (q) => getJson("/api/search?q=" + encodeURIComponent(q)),
   addFav: (id) => fetch("/api/favorites/" + id, { method: "POST" }),
   delFav: (id) => fetch("/api/favorites/" + id, { method: "DELETE" }),
   played: (id) => fetch("/api/played/" + id, { method: "POST" }),
@@ -89,6 +94,8 @@ function renderRail(el, tracks, context) {
 // ---------------------------------------------------------------------------
 // Loading data
 // ---------------------------------------------------------------------------
+const sameTracks = (a, b) => a.length === b.length && a.every((t, i) => t.id === b[i].id);
+
 async function loadFavorites() {
   favTracks = await api.favorites();
   renderRail($("favRail"), favTracks, "fav");
@@ -96,10 +103,45 @@ async function loadFavorites() {
   $("favRail").hidden = favTracks.length === 0;
 }
 
-async function loadSuggested() {
-  sugTracks = await api.suggested();
-  renderRail($("sugRail"), sugTracks, "sug");
+// ---------------------------------------------------------------------------
+// Connection: reload when the server comes back, pick up new songs when idle
+// ---------------------------------------------------------------------------
+const REFRESH_MS = 5 * 60 * 1000;
+const IDLE_MS = 60 * 1000;
+let reconnecting = null;
+let lastTouch = 0;
+document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+
+async function refresh() {
+  const [fav, sug] = await Promise.all([api.favorites(), api.suggested()]);
+  if (!sameTracks(fav, favTracks) || !fav.length) await loadFavorites();
+  if (!sameTracks(sug, sugTracks)) {
+    sugTracks = sug;
+    renderRail($("sugRail"), sugTracks, "sug");
+  }
 }
+
+// Resolves once the server answers. Shows a banner while it doesn't.
+function reconnect() {
+  reconnecting ??= (async () => {
+    for (;;) {
+      try {
+        await refresh();
+        break;
+      } catch (e) {
+        $("offline").hidden = false;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+    $("offline").hidden = true;
+    reconnecting = null;
+  })();
+  return reconnecting;
+}
+
+setInterval(() => {
+  if (Date.now() - lastTouch > IDLE_MS) reconnect();
+}, REFRESH_MS);
 
 // ---------------------------------------------------------------------------
 // Playback
@@ -234,7 +276,7 @@ async function toggleFavorite(track) {
   });
   if (current && current.id === track.id) current.is_favorite = makeFav;
 
-  await loadFavorites();
+  try { await loadFavorites(); } catch (e) { reconnect(); }
   // Re-render other rails so their hearts update too.
   renderRail($("sugRail"), sugTracks, "sug");
   if (!$("searchOverlay").hidden) renderSearchResults(searchTracks);
@@ -263,6 +305,22 @@ function setPlayIcon(playing) {
 }
 
 audio.addEventListener("ended", playNext);              // AUTO-ADVANCE
+audio.addEventListener("error", async () => {
+  const track = current;
+  if (!track || !audio.error) return;
+  const at = audio.currentTime;
+  let online = true;
+  try { await api.favorites(); } catch (e) { online = false; }
+  if (online) {                                         // the file is the problem
+    if (current === track) playNext();
+    return;
+  }
+  await reconnect();
+  if (current !== track) return;
+  audio.src = track.audio_url;                          // carry on where it stopped
+  audio.currentTime = at;
+  audio.play().catch(() => {});
+});
 audio.addEventListener("play", () => setPlayIcon(true));
 audio.addEventListener("pause", () => setPlayIcon(false));
 audio.addEventListener("timeupdate", () => {
@@ -345,8 +403,12 @@ function runSearch() {
   const q = searchQuery.trim();
   if (!q) { renderSearchResults([]); return; }
   searchTimer = setTimeout(async () => {
-    searchTracks = await api.search(q);
-    renderSearchResults(searchTracks);
+    try {
+      searchTracks = await api.search(q);
+      renderSearchResults(searchTracks);
+    } catch (e) {
+      reconnect();
+    }
   }, 180);
 }
 
@@ -422,6 +484,6 @@ $("searchInput").addEventListener("input", (e) => {
 async function init() {
   buildKeyboard();
   updateNowPlaying();              // hides the bar until something plays
-  await Promise.all([loadFavorites(), loadSuggested()]);
+  await reconnect();
 }
 init();

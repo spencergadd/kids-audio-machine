@@ -9,10 +9,13 @@ from __future__ import annotations
 from waitress import serve
 
 from . import config, create_app
+from .library import library
 
 
 def main() -> None:
     app = create_app()
+    if config.RESCAN_MINUTES > 0:
+        library.scan_every(config.RESCAN_MINUTES)
     print(f"Kids Audio Machine")
     print(f"  music:  {config.MUSIC_DIR}")
     print(f"  data:   {config.DATA_DIR}")

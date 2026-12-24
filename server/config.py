@@ -17,7 +17,7 @@ def _path(env: str, default: Path) -> Path:
     return Path(raw).expanduser().resolve() if raw else default
 
 
-# Where the user drops their .mp3 files. Subfolders are scanned too.
+# Where the music lives. Subfolders are scanned too; read-only is fine.
 MUSIC_DIR = _path("KAM_MUSIC_DIR", ROOT / "music")
 
 # Where we keep state (favorites, play counts) and the artwork cache.
@@ -37,8 +37,20 @@ SEARCH_LIMIT = int(os.environ.get("KAM_SEARCH_LIMIT", "60"))
 # Default rendered size (px, square) for album art served to the UI.
 ART_SIZE = int(os.environ.get("KAM_ART_SIZE", "320"))
 
-# File extensions treated as playable audio.
-AUDIO_EXTENSIONS = {".mp3"}
+# Re-read the music folder this often, in minutes (0 = only at startup).
+RESCAN_MINUTES = float(os.environ.get("KAM_RESCAN_MINUTES", "0"))
+
+# A folder containing a file with this name is hidden, with its subfolders.
+HIDE_MARKER = ".nokids"
+
+# Playable audio: extension -> MIME type.
+AUDIO_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".flac": "audio/flac",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+}
 
 
 def ensure_dirs() -> None:

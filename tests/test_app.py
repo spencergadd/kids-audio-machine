@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +23,7 @@ _DATA.mkdir(parents=True)
 os.environ["KAM_MUSIC_DIR"] = str(_MUSIC)
 os.environ["KAM_DATA_DIR"] = str(_DATA)
 
+from mutagen.flac import FLAC, Picture  # noqa: E402
 from mutagen.id3 import ID3, TIT2, TPE1, TALB, APIC, ID3NoHeaderError  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -45,6 +47,23 @@ def _silent_mp3(path: Path, title, artist, album, embed_art=False):
     tags.save(path)
 
 
+def _silent_flac(path: Path, title, artist, album, embed_art=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # STREAMINFO only: 44.1 kHz, stereo, 16-bit, 2 seconds, no audio frames.
+    rate_etc = (44100 << 44) | (1 << 41) | (15 << 36) | 88200
+    info = (4096).to_bytes(2, "big") * 2 + bytes(6) + rate_etc.to_bytes(8, "big") + bytes(16)
+    path.write_bytes(b"fLaC" + b"\x80" + len(info).to_bytes(3, "big") + info)
+    audio = FLAC(path)
+    audio["title"], audio["artist"], audio["album"] = title, artist, album
+    if embed_art:
+        buf = io.BytesIO()
+        Image.new("RGB", (90, 90), (10, 20, 200)).save(buf, format="PNG")
+        pic = Picture()
+        pic.type, pic.mime, pic.data = 3, "image/png", buf.getvalue()
+        audio.add_picture(pic)
+    audio.save()
+
+
 # Build a tiny library: one with embedded art, one with a sidecar, one bare.
 _silent_mp3(_MUSIC / "A" / "01 - Alpha Song.mp3", "Alpha Song", "Band A", "Album A", embed_art=True)
 _silent_mp3(_MUSIC / "B" / "02 - Beta Tune.mp3", "Beta Tune", "Band B", "Album B")
@@ -52,7 +71,7 @@ _silent_mp3(_MUSIC / "C" / "03 - Gamma Jam.mp3", "Gamma Jam", "Band C", "Album C
 Image.new("RGB", (150, 150), (60, 160, 90)).save(_MUSIC / "C" / "cover.jpg", format="JPEG")
 
 from server import create_app  # noqa: E402
-from server.library import library  # noqa: E402
+from server.library import _title_from_filename, library  # noqa: E402
 
 
 class AppTests(unittest.TestCase):
@@ -165,6 +184,53 @@ class AppTests(unittest.TestCase):
         r = self.c.get("/")
         self.assertEqual(r.status_code, 200)
         self.assertIn(b"Favorites", r.data)
+
+    # -- formats, hidden folders, rescans ----------------------------------
+    def _with_files(self, build):
+        """Run build(folder) in a temporary album folder, then rescan."""
+        folder = _MUSIC / "Extra"
+        self.addCleanup(library.scan)
+        self.addCleanup(shutil.rmtree, folder)
+        build(folder)
+        self.c.post("/api/rescan")
+
+    def test_14_flac(self):
+        self._with_files(lambda d: _silent_flac(d / "01. Delta.flac", "Delta", "Band D", "Album D", embed_art=True))
+        track = library.get(self._find("Delta"))
+        self.assertEqual((track.artist, track.album, track.duration), ("Band D", "Album D", 2.0))
+        self.assertTrue(track.has_embedded_art)
+        self.assertEqual(self.c.get("/api/audio/" + track.id).mimetype, "audio/flac")
+        art = Image.open(io.BytesIO(self.c.get("/api/art/" + track.id).data))
+        self.assertGreater(art.getpixel((50, 50))[2], 150)
+
+    def test_15_silence_and_mac_files_skipped(self):
+        def build(d):
+            _silent_flac(d / "17. [silence].flac", "[silence]", "X", "Y")
+            _silent_mp3(d / "The Sound of Silence.mp3", "The Sound of Silence", "X", "Y")
+            (d / "._junk.mp3").write_bytes(b"junk")
+        self._with_files(build)
+        self.assertEqual(len(library), 4)
+        self._find("The Sound of Silence")
+
+    def test_16_hidden_folder(self):
+        def build(d):
+            _silent_mp3(d / "CD1" / "a.mp3", "Grown-up Song", "X", "Y")
+            (d / ".nokids").touch()
+        self._with_files(build)
+        self.assertEqual(len(library), 3)
+
+    def test_17_rescan_notices_changes(self):
+        path = _MUSIC / "Extra" / "a.mp3"
+        self._with_files(lambda d: _silent_mp3(path, "Before", "X", "Y"))
+        self._find("Before")
+        _silent_mp3(path, "After, with a longer title", "X", "Y")
+        library.scan()
+        self._find("After, with a longer title")
+        self.assertEqual(len(library), 4)
+
+    def test_18_untagged_names(self):
+        for name, want in (("03 - The Bus.mp3", "The Bus"), ("07. Papa.flac", "Papa"), ("99 Balloons.mp3", "99 Balloons")):
+            self.assertEqual(_title_from_filename(Path(name)), want)
 
 
 if __name__ == "__main__":
