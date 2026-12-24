@@ -5,6 +5,7 @@ Everything the UI needs is here:
   GET  /api/status             -> library size + counts
   GET  /api/favorites          -> ordered favorite tracks
   GET  /api/suggested          -> suggested tracks
+  GET  /api/songs              -> every song, in folder order
   GET  /api/search?q=...       -> search results
   GET  /api/track/<id>         -> one track (with is_favorite)
   GET  /api/art/<id>?size=320  -> album image (jpeg)
@@ -104,6 +105,11 @@ def reorder_favorites():
 @bp.route("/api/suggested")
 def get_suggested():
     return jsonify(_track_list_json(suggested(config.SUGGESTED_COUNT)))
+
+
+@bp.route("/api/songs")
+def songs():
+    return jsonify(_track_list_json(sorted(library.all(), key=lambda t: t.rel_path)))
 
 
 @bp.route("/api/search")

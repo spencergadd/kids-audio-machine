@@ -13,6 +13,7 @@
   --accent: #8b6cf0;     /* brightened so it pops on dark */
   --accent-ink: #ffffff;
   --heart: #ff6a93;
+  --fun: #ffc84a;        /* the All music button */
   --tile: 190px;         /* album tile size */
   --radius: 26px;
   --np-height: 128px;    /* now-playing bar height */
@@ -52,7 +53,7 @@ html, body {
 .brand { font-size: 32px; font-weight: 800; letter-spacing: .5px; }
 .brand-emoji { font-size: 30px; }
 
-.search-pill {
+.search-pill, .browse-pill {
   font: inherit;
   font-size: 24px;
   font-weight: 700;
@@ -64,7 +65,8 @@ html, body {
   box-shadow: var(--shadow);
   cursor: pointer;
 }
-.search-pill:active { transform: scale(0.96); }
+.search-pill:active, .browse-pill:active { transform: scale(0.96); }
+.browse-pill { margin-left: auto; margin-right: 14px; background: var(--fun); color: #2b2200; }
 .mag { margin-right: 6px; }
 
 /* ---------- Main scroll area ---------- */
@@ -396,6 +398,51 @@ input[type="range"]::-moz-range-thumb {
   font-size: 22px; padding: 30px;
 }
 
+/* ---------- All music ---------- */
+.browse { bottom: var(--np-height); }   /* keep the now-playing bar in reach */
+body.no-np .browse { bottom: 0; }
+.browse-top { display: flex; align-items: center; gap: 16px; padding: 14px 22px; }
+.browse-back {
+  flex: 0 0 auto;
+  width: 72px; height: 72px;
+  border: none; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  font-size: 48px; line-height: 1; font-weight: 800;
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.browse-back:active { transform: scale(0.92); }
+.browse-tabs { flex: 1 1 auto; display: flex; gap: 12px; }
+.browse-tab {
+  flex: 1 1 0;
+  height: 72px;
+  font: inherit; font-size: 24px; font-weight: 800;
+  border: none; border-radius: 999px;
+  background: var(--card); color: var(--ink);
+  cursor: pointer;
+}
+.browse-tab span { font-size: 32px; vertical-align: middle; }
+.browse-tab.on { background: var(--fun); color: #2b2200; }
+.browse-group {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 30px; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.browse-grid {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px;
+  padding: 8px 22px 22px;
+  align-content: start;
+  scrollbar-width: none;
+}
+.browse-grid .tile { width: 100%; min-width: 0; }
+.browse-grid .tile-art-wrap { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+/* A stack of covers: tapping opens it. */
+.tile.group .tile-art-wrap { box-shadow: 6px -6px 0 -1px #6d707c, 11px -11px 0 -3px #4c4f5a; }
+.tile.group { padding: 8px 10px 0 0; }
+
 /* ---------- Connection lost ---------- */
 .offline {
   position: fixed; left: 50%; top: 10px; transform: translateX(-50%);
@@ -439,7 +486,7 @@ input[type="range"]::-moz-range-thumb {
 
   .topbar { height: var(--top); padding: 0 16px; }
   .brand, .brand-emoji { font-size: 24px; }
-  .search-pill { font-size: 20px; padding: 9px 22px; }
+  .search-pill, .browse-pill { font-size: 20px; padding: 9px 22px; }
   #main { height: calc(100% - var(--top) - var(--np-height)); padding: 0 0 10px; }
   body.no-np #main { height: calc(100% - var(--top)); }
 
@@ -484,6 +531,13 @@ input[type="range"]::-moz-range-thumb {
   .nps-btn { width: 68px; height: 68px; font-size: 30px; }
   .nps-btn.big { width: 88px; height: 88px; font-size: 40px; }
   .nps-upnext { font-size: 16px; max-width: 100%; }
+
+  .browse-top { padding: 8px 16px; gap: 12px; }
+  .browse-back { width: 58px; height: 58px; font-size: 40px; }
+  .browse-tab { height: 58px; font-size: 20px; }
+  .browse-tab span { font-size: 26px; }
+  .browse-group { font-size: 24px; }
+  .browse-grid { grid-template-columns: repeat(4, 1fr); gap: 14px 18px; padding: 6px 16px 14px; }
 
   .search-top { padding: 8px 16px; gap: 12px; }
   .search-field { padding: 4px 8px 4px 18px; }

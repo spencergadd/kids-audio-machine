@@ -11,6 +11,9 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-emoji">🎵</span> Music</div>
+    <button id="browseOpen" class="browse-pill" aria-label="See all the music">
+      <span class="mag">🎶</span> All music
+    </button>
     <button id="searchOpen" class="search-pill" aria-label="Search for a song">
       <span class="mag">🔍</span> Search
     </button>
@@ -98,6 +101,20 @@
       </div>
       <div class="nps-upnext" id="npsUpNext" hidden></div>
     </div>
+  </div>
+
+  <!-- All music -->
+  <div class="overlay browse" id="browseOverlay" hidden>
+    <div class="browse-top">
+      <button class="browse-back" id="browseBack" aria-label="Go back">‹</button>
+      <div class="browse-tabs" id="browseTabs">
+        <button class="browse-tab" data-view="songs"><span>🎵</span> Songs</button>
+        <button class="browse-tab" data-view="artist"><span>🎤</span> Singers</button>
+        <button class="browse-tab" data-view="album"><span>💿</span> Albums</button>
+      </div>
+      <div class="browse-group" id="browseGroup" hidden></div>
+    </div>
+    <div class="browse-grid" id="browseGrid"></div>
   </div>
 
   <!-- Search overlay -->

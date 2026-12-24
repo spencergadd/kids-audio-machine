@@ -10,6 +10,7 @@ async function getJson(url) {
 const api = {
   favorites: () => getJson("/api/favorites"),
   suggested: () => getJson("/api/suggested"),
+  songs: () => getJson("/api/songs"),
   search: (q) => getJson("/api/search?q=" + encodeURIComponent(q)),
   addFav: (id) => fetch("/api/favorites/" + id, { method: "POST" }),
   delFav: (id) => fetch("/api/favorites/" + id, { method: "DELETE" }),
@@ -27,6 +28,8 @@ let current = null;     // current track object
 let favTracks = [];
 let sugTracks = [];
 let searchTracks = [];
+let allTracks = [];       // every song
+let browseTracks = [];    // songs shown on the All music screen
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -45,6 +48,11 @@ function artUrl(track, size) {
 // ---------------------------------------------------------------------------
 // Tile rendering
 // ---------------------------------------------------------------------------
+function setHeart(heart, on) {
+  heart.classList.toggle("on", on);
+  heart.textContent = on ? "♥" : "♡";
+}
+
 function makeTile(track, context) {
   const tile = document.createElement("button");
   tile.className = "tile";
@@ -62,8 +70,8 @@ function makeTile(track, context) {
   wrap.appendChild(img);
 
   const heart = document.createElement("button");
-  heart.className = "tile-heart" + (track.is_favorite ? " on" : "");
-  heart.textContent = track.is_favorite ? "♥" : "♡";
+  heart.className = "tile-heart";
+  setHeart(heart, track.is_favorite);
   heart.setAttribute("aria-label", "Favorite");
   heart.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -150,11 +158,12 @@ function contextList(context) {
   if (context === "fav") return favTracks;
   if (context === "sug") return sugTracks;
   if (context === "search") return searchTracks;
+  if (context === "browse") return browseTracks;
   return [current].filter(Boolean);
 }
 
 function playFromContext(track, context) {
-  const list = contextList(context);
+  const list = context === "group" ? [track] : contextList(context);
   const idx = list.findIndex((t) => t.id === track.id);
   queue = list.slice();
   queueIndex = idx >= 0 ? idx : 0;
@@ -270,7 +279,7 @@ async function toggleFavorite(track) {
   } catch (e) { /* ignore network hiccups */ }
 
   // Reflect the new state everywhere this track appears.
-  [favTracks, sugTracks, searchTracks].forEach((list) => {
+  [favTracks, sugTracks, searchTracks, allTracks, queue].forEach((list) => {
     const t = list.find((x) => x.id === track.id);
     if (t) t.is_favorite = makeFav;
   });
@@ -280,6 +289,9 @@ async function toggleFavorite(track) {
   // Re-render other rails so their hearts update too.
   renderRail($("sugRail"), sugTracks, "sug");
   if (!$("searchOverlay").hidden) renderSearchResults(searchTracks);
+  // Update in place, so the grid keeps its scroll position.
+  document.querySelectorAll('#browseGrid .tile[data-id="' + track.id + '"] .tile-heart')
+    .forEach((heart) => setHeart(heart, makeFav));
   updateNowPlaying();
   markPlayingTiles();
 }
@@ -382,6 +394,99 @@ function setVolume(pct) {
 $("npVol").addEventListener("input", () => setVolume(parseInt($("npVol").value, 10)));
 $("npsVol").addEventListener("input", () => setVolume(parseInt($("npsVol").value, 10)));
 setVolume(80);
+
+// ---------------------------------------------------------------------------
+// All music: every song, or grouped by singer or album
+// ---------------------------------------------------------------------------
+let browseView = "songs";
+let browseGroupOpen = false;
+let browseScroll = 0;     // where the group list was, for coming back to it
+const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, ignorePunctuation: true });
+
+async function openBrowse() {
+  $("browseOverlay").hidden = false;
+  showBrowse("songs");
+  try {
+    const tracks = await api.songs();
+    if (sameTracks(tracks, allTracks)) {
+      tracks.forEach((t, i) => { allTracks[i].is_favorite = t.is_favorite; });
+    } else {
+      allTracks = tracks;
+    }
+    if (!browseGroupOpen) showBrowse(browseView);
+  } catch (e) {
+    $("browseOverlay").hidden = true;
+    reconnect();
+  }
+}
+
+function browseBack() {
+  if (!browseGroupOpen) {
+    $("browseOverlay").hidden = true;
+    return;
+  }
+  showBrowse(browseView);
+  $("browseGrid").scrollTop = browseScroll;
+}
+
+function showSongs(tracks) {
+  browseTracks = tracks;
+  renderRail($("browseGrid"), tracks, "browse");
+  $("browseGrid").scrollTop = 0;
+}
+
+function showBrowse(view) {
+  browseView = view;
+  browseGroupOpen = false;
+  $("browseTabs").hidden = false;
+  $("browseGroup").hidden = true;
+  document.querySelectorAll(".browse-tab")
+    .forEach((tab) => tab.classList.toggle("on", tab.dataset.view === view));
+  if (view === "songs") {
+    showSongs(allTracks.slice().sort((a, b) => byName(a.title, b.title)));
+    return;
+  }
+  const groups = new Map();
+  allTracks.forEach((t) => {
+    const key = t[view].toLowerCase();
+    if (!groups.has(key)) groups.set(key, { name: t[view], tracks: [] });
+    groups.get(key).tracks.push(t);
+  });
+  const grid = $("browseGrid");
+  grid.innerHTML = "";
+  [...groups.values()].sort((a, b) => byName(a.name, b.name))
+    .forEach((group) => grid.appendChild(makeGroupTile(group)));
+  grid.scrollTop = 0;
+}
+
+function makeGroupTile({ name, tracks }) {
+  // One song: a normal tile, so a tap plays it.
+  const tile = makeTile(tracks[0], "group");
+  tile.querySelector(".tile-title").textContent = name;
+  tile.querySelector(".tile-artist").textContent =
+    tracks.length === 1 ? tracks[0].title : tracks.length + " songs";
+  if (tracks.length === 1) return tile;
+
+  const group = tile.cloneNode(true);
+  group.classList.add("group");
+  group.classList.remove("playing");
+  delete group.dataset.id;
+  group.querySelector(".tile-heart").remove();
+  group.addEventListener("click", () => {
+    browseScroll = $("browseGrid").scrollTop;
+    browseGroupOpen = true;
+    $("browseTabs").hidden = true;
+    $("browseGroup").hidden = false;
+    $("browseGroup").textContent = name;
+    showSongs(tracks);
+  });
+  return group;
+}
+
+$("browseOpen").addEventListener("click", openBrowse);
+$("browseBack").addEventListener("click", browseBack);
+document.querySelectorAll(".browse-tab")
+  .forEach((tab) => tab.addEventListener("click", () => showBrowse(tab.dataset.view)));
 
 // ---------------------------------------------------------------------------
 // Search overlay + on-screen keyboard

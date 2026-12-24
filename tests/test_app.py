@@ -179,6 +179,13 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.c.post("/api/played/" + tid).status_code, 200)
         self.assertEqual(store.counts().get(tid, 0), before + 1)
 
+    def test_19_songs_lists_everything(self):
+        songs = self.c.get("/api/songs").get_json()
+        self.assertEqual(len(songs), len(library))
+        paths = [library.get(s["id"]).rel_path for s in songs]
+        self.assertEqual(paths, sorted(paths))
+        self.assertIn("is_favorite", songs[0])
+
     # -- static page -------------------------------------------------------
     def test_13_index_served(self):
         r = self.c.get("/")

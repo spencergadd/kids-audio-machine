@@ -6,6 +6,7 @@ Big album-cover buttons, no menus to get lost in.
 
 - **⭐ Favorites** — a left/right scrollable rail of the songs you've starred.
 - **✨ Suggested** — a rail that surfaces familiar + fresh songs, refreshed daily.
+- **🎶 All music** — every song as a cover, or grouped by singer or album.
 - **🔍 Search** — a full-screen search with a big on-screen keyboard.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
 - **Auto-advance**: when a song ends, the next one in the rail plays automatically.
