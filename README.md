@@ -54,6 +54,7 @@ server/            Python backend
   library.py         scans music folder, reads ID3 tags
   artwork.py         embedded art → sidecar image → generated placeholder
   store.py           favorites, playlists, layout + play counts as JSON (atomic writes)
+  remote.py          passes remote commands to the kiosk
   suggestions.py     picks the "Suggested" rail
   routes.py          the HTTP API
   __main__.py        `python -m server` → runs waitress
@@ -201,6 +202,8 @@ this on the Pi with part of the speaker's name:
 `kids-audio-bluetooth` keeps it connected, and sound goes to the wired output
 while it is away. Pair within a few feet; walls shorten the range a lot.
 
+If the music is choppy, put the Pi on 5 GHz Wi-Fi. Bluetooth shares the 2.4 GHz band.
+
 If an Echo pairs but makes no sound, it may think the Pi is *its* speaker. Remove
 "Kids Player" in the Alexa app and `bluetoothctl remove <address>` on the Pi, then
 pair again. If it is still silent, unplug the Echo for 30 seconds. `deploy/bluetooth-roles.lua` prevents this for new pairings.
@@ -221,6 +224,51 @@ Each Soloist build stops working after 90 days, so a timer checks for a new one
 every Sunday (`kids-audio-spotify-update.timer`). Soloist needs Debian 13's C
 library; on Debian 12 the installer puts a private copy in `/opt/soloist/libc`
 and leaves the system's own alone. The key and login are in `/var/lib/soloist`.
+
+### Remote control
+Another program, such as Home Assistant, can control the player on the Pi:
+
+`POST /api/remote` with one command as JSON (`Content-Type: application/json`):
+
+| Command | What it does |
+|---|---|
+| `{"action": "play"}` | Carry on with the current song |
+| `{"action": "pause"}` | Pause |
+| `{"action": "next"}` | Next song; stops after the last one |
+| `{"action": "previous"}` | Back to the start of the song, or the one before if it just started |
+| `{"action": "volume", "percent": 40}` | Set the player's volume, 0 to 100 |
+| `{"action": "play_song", "id": "..."}` | Play one song, then stop |
+| `{"action": "play_playlist", "id": "..."}` | Play a playlist from the start |
+
+Song IDs come from `/api/songs` or `/api/search?q=...`, playlist IDs from
+`/api/playlists`. The answer arrives once the player has done it: `{"ok": true}`
+plus the state below. Otherwise it is `{"error": "..."}` with one of these codes:
+
+| Code | Meaning |
+|---|---|
+| 400 | Not a valid command |
+| 404 | Unknown song or playlist. Songs hidden with `.nokids` count as unknown |
+| 409 | The player could not do it: no song loaded, empty playlist, or the song did not start |
+| 503 | The player is not connected |
+| 504 | The player did not answer within 5 seconds |
+
+Commands are never saved for later.
+
+`GET /api/remote/state`:
+
+```json
+{"connected": true, "state": "playing", "volume": 80,
+ "song": {"id": "...", "title": "...", "artist": "...", "album": "...", "duration": 151.0,
+          "is_favorite": false, "has_embedded_art": true, "art_url": "/api/art/...", "audio_url": "/api/audio/..."}}
+```
+
+`state` is `playing`, `paused` or `idle` (no song loaded). When `connected` is
+`false`, the rest is `null`. The Pi counts as gone after 15 seconds without contact.
+
+Only the page that the Pi's kiosk opens acts on commands, and only one at a time.
+Set `KAM_KIOSK_IPS` on the server to the Pi's address so that no other device can
+take that role. Spotify is not covered yet; `play`, `pause` and `volume` can be
+passed on to it later without changing the commands.
 
 ### Already running the Pi OS **Desktop**? Simpler alternative
 If you prefer the full desktop image, you can skip `cage`. Autostart Chromium
@@ -253,6 +301,7 @@ EOF
 | `KAM_URL`           | local server       | Server the screen connects to            |
 | `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never) |
 | `KAM_SPOTIFY_NAME`  | `Kids Player`      | Name shown in the Spotify app            |
+| `KAM_KIOSK_IPS`     | any                | Addresses that may act as the kiosk, separated by commas |
 | `KAM_SUGGESTED_COUNT`| `24`              | Tiles in the Suggested rail              |
 | `KAM_SEARCH_LIMIT`  | `60`               | Max search results                       |
 | `KAM_ART_SIZE`      | `320`              | Default album image size (px)            |

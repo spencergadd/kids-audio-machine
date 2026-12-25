@@ -752,6 +752,89 @@ $("powerHold").addEventListener("contextmenu", (e) => e.preventDefault());
 $("powerNo").addEventListener("click", closePowerAsk);
 
 // ---------------------------------------------------------------------------
+// Remote control, on the kiosk only. See "Remote control" in the README.
+// ---------------------------------------------------------------------------
+const START_MS = 4000;          // shorter than ANSWER_SECONDS in server/remote.py
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let kioskOrder = 0;
+
+function kioskPost(path, extra) {
+  kioskOrder = Math.max(kioskOrder + 1, Date.now());
+  const body = {
+    kiosk: sessionStorage.kiosk,
+    order: kioskOrder,
+    state: {
+      playing: !!current && !audio.paused,
+      song_id: current ? current.id : null,
+      volume: Math.round(audio.volume * 100),
+    },
+    ...extra,
+  };
+  return fetch("/api/remote/kiosk/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(14000),
+  });
+}
+
+// Runs `start`, then resolves once sound is really playing.
+async function startPlaying(start) {
+  const playing = new Promise((resolve) => audio.addEventListener("playing", () => resolve(true), { once: true }));
+  start();
+  if (await Promise.race([playing, wait(START_MS)])) return;
+  audio.pause();
+  throw new Error("the song did not start");
+}
+
+async function runRemote(command) {
+  if (command.action === "play_tracks") {
+    queue = command.tracks;
+    queueIndex = 0;
+    await startPlaying(() => playTrack(queue[0]));
+  } else if (command.action === "volume") {
+    setVolume(command.percent);
+  } else if (command.action === "pause") {
+    audio.pause();
+  } else if (!current) {
+    throw new Error("no song is loaded");
+  } else if (command.action === "play") {
+    if (audio.paused) await startPlaying(() => audio.play().catch(() => {}));
+  } else if (command.action === "next") {
+    playNext();
+  } else if (command.action === "previous") {
+    playPrev();
+  }
+}
+
+async function remoteLoop() {
+  sessionStorage.kiosk ??= Date.now() + "-" + Math.random();
+  let timer = null;
+  ["play", "pause", "volumechange", "loadstart"].forEach((type) => audio.addEventListener(type, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => kioskPost("state").catch(() => {}), 200);
+  }));
+  for (;;) {
+    try {
+      const r = await kioskPost("poll");
+      if (!r.ok) throw new Error("refused");
+      const { command } = await r.json();
+      if (!command) continue;
+      const result = { command_id: command.command_id, ok: true };
+      try {
+        await runRemote(command);
+      } catch (e) {
+        Object.assign(result, { ok: false, error: e.message });
+      }
+      await kioskPost("state", { result });
+    } catch (e) {
+      await wait(3000);
+    }
+  }
+}
+if (document.documentElement.classList.contains("kiosk")) remoteLoop();
+
+// ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
 async function init() {

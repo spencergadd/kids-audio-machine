@@ -19,6 +19,9 @@ Everything the UI needs is here:
   PATCH, DEL /api/playlists/<id>            -> rename, delete
   PUT, DEL   /api/playlists/<id>/songs/<id> -> add, remove a song
   GET, PUT /api/layout         -> home screen rows [{"id", "show"}], in order
+  POST /api/remote             -> control the kiosk, see "Remote control" in the README
+  GET  /api/remote/state       -> what the kiosk is playing
+  POST /api/remote/kiosk/poll, /state -> used by the kiosk itself
   POST /api/played/<id>        -> record a play (for suggestions)
   POST /api/rescan             -> re-read the music folder
 """
@@ -29,6 +32,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from . import config
 from .artwork import get_art
 from .library import Track, library
+from .remote import RemoteError, remote
 from .store import HOME_ROWS, store
 from .suggestions import suggested
 
@@ -225,6 +229,93 @@ def record_play(track_id):
 def rescan():
     count = library.scan()
     return jsonify({"ok": True, "tracks": count})
+
+
+# ---------------------------------------------------------------------------
+# Remote control
+# ---------------------------------------------------------------------------
+
+@bp.errorhandler(RemoteError)
+def remote_error(error):
+    return jsonify({"error": str(error)}), error.status
+
+
+def _remote_command(payload) -> dict:
+    """Check a command and add the songs to it, so the kiosk needs no lookups."""
+    if not isinstance(payload, dict):
+        raise RemoteError(400, "send one command as JSON")
+    action = payload.get("action")
+    if action in ("play", "pause", "next", "previous"):
+        return {"action": action}
+    if action == "volume":
+        percent = payload.get("percent")
+        if type(percent) not in (int, float) or not 0 <= percent <= 100:
+            raise RemoteError(400, "percent must be a number from 0 to 100")
+        return {"action": action, "percent": round(percent)}
+    if action == "play_song":
+        track = library.playable(str(payload.get("id")))
+        if track is None:
+            raise RemoteError(404, "unknown song")
+        return {"action": "play_tracks", "tracks": [_track_json(track)]}
+    if action == "play_playlist":
+        playlist = next((p for p in store.playlists() if p["id"] == payload.get("id")), None)
+        if playlist is None:
+            raise RemoteError(404, "unknown playlist")
+        tracks = [t for t in map(library.playable, playlist["tracks"]) if t]
+        if not tracks:
+            raise RemoteError(409, "the playlist is empty")
+        return {"action": "play_tracks", "tracks": _track_list_json(tracks)}
+    raise RemoteError(400, "unknown action")
+
+
+def _remote_state() -> dict:
+    state = remote.state()
+    if state is None:
+        return {"connected": False, "state": None, "song": None, "volume": None}
+    track = library.get(str(state.get("song_id")))
+    playing = "playing" if state.get("playing") else "paused"
+    return {
+        "connected": True,
+        "state": playing if track else "idle",
+        "song": _track_json(track) if track else None,
+        "volume": state.get("volume"),
+    }
+
+
+@bp.route("/api/remote", methods=["POST"])
+def remote_command():
+    remote.send(_remote_command(request.get_json(silent=True)))
+    return jsonify({"ok": True, **_remote_state()})
+
+
+@bp.route("/api/remote/state")
+def remote_state():
+    return jsonify(_remote_state())
+
+
+def _from_kiosk() -> tuple[str, dict | None, float, dict | None]:
+    if config.KIOSK_IPS and request.remote_addr not in config.KIOSK_IPS:
+        raise RemoteError(403, "only the kiosk may do this")
+    payload = request.get_json(silent=True)
+    try:
+        state, result = payload.get("state"), payload.get("result")
+        if not all(part is None or isinstance(part, dict) for part in (state, result)):
+            raise TypeError
+        return str(payload["kiosk"]), state, float(payload["order"]), result
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise RemoteError(400, "not a kiosk message") from None
+
+
+@bp.route("/api/remote/kiosk/poll", methods=["POST"])
+def kiosk_poll():
+    kiosk, state, order, _ = _from_kiosk()
+    return jsonify({"command": remote.poll(kiosk, state, order)})
+
+
+@bp.route("/api/remote/kiosk/state", methods=["POST"])
+def kiosk_state():
+    remote.report(*_from_kiosk())
+    return jsonify({"ok": True})
 
 
 # ---------------------------------------------------------------------------

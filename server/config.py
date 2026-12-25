@@ -40,6 +40,9 @@ ART_SIZE = int(os.environ.get("KAM_ART_SIZE", "320"))
 # Re-read the music folder this often, in minutes (0 = only at startup).
 RESCAN_MINUTES = float(os.environ.get("KAM_RESCAN_MINUTES", "0"))
 
+# Only these addresses may act as the kiosk, separated by commas (empty = any).
+KIOSK_IPS = {ip.strip() for ip in os.environ.get("KAM_KIOSK_IPS", "").split(",") if ip.strip()}
+
 # A folder containing a file with this name is hidden, with its subfolders.
 HIDE_MARKER = ".nokids"
 

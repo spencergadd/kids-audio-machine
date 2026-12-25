@@ -203,6 +203,18 @@ class Library:
             return None
         return config.MUSIC_DIR / track.rel_path
 
+    def playable(self, track_id: str) -> Track | None:
+        """Like get(), but checks the disk, in case the song was just hidden or removed."""
+        path = self.path_for(track_id)
+        if path is None or not path.is_file():
+            return None
+        for folder in path.parents:
+            if (folder / config.HIDE_MARKER).exists():
+                return None
+            if folder == config.MUSIC_DIR:
+                break
+        return self.get(track_id)
+
     def __len__(self) -> int:
         with self._lock:
             return len(self._tracks)
