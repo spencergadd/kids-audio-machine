@@ -1,7 +1,7 @@
 # Kids Audio Machine 🎵
 
 A simple, kid-friendly music player for a Raspberry Pi 4 with a 7" 800x480
-touchscreen and a USB speaker (larger screens such as 1280x800 work too).
+touchscreen and a USB, wired or Bluetooth speaker (larger screens such as 1280x800 work too).
 Big album-cover buttons, no menus to get lost in.
 
 - **⭐ Favorites** — a left/right scrollable rail of the songs you've starred.
@@ -12,6 +12,11 @@ Big album-cover buttons, no menus to get lost in.
 - **🔍 Search** — a full-screen search with a big on-screen keyboard.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
 - **Auto-advance**: when a song ends, the next one in the rail plays automatically.
+- **Off button** — hold for 3 seconds to turn the Pi off safely.
+- **For parents** — arrange the home screen and playlists at `/parents`, play through
+  a [Bluetooth speaker](#bluetooth-speaker), use it as a [Spotify speaker](#spotify)
+  (not tested with real playback yet), or control it from
+  [Home Assistant](#remote-control).
 
 You supply the music (`.mp3`, `.flac`, `.m4a`, `.ogg` or `.opus`). Album art is used if present; if not, the app
 draws a colorful placeholder automatically.
@@ -34,7 +39,7 @@ Minimal moving parts, minimal bloat:
 ```
 
 - The **browser plays the audio**, so playback stays perfectly in sync with the
-  UI and goes straight out the Pi's default audio device (your USB speaker).
+  UI and goes straight out the Pi's default audio device (USB, wired or Bluetooth).
 - The **server** just serves JSON, album images, and the mp3 bytes (with HTTP
   range support so the seek bar works).
 - State is a few small JSON files in `data/` — no database.
@@ -206,7 +211,8 @@ If the music is choppy, put the Pi on 5 GHz Wi-Fi. Bluetooth shares the 2.4 GHz 
 
 If an Echo pairs but makes no sound, it may think the Pi is *its* speaker. Remove
 "Kids Player" in the Alexa app and `bluetoothctl remove <address>` on the Pi, then
-pair again. If it is still silent, unplug the Echo for 30 seconds. `deploy/bluetooth-roles.lua` prevents this for new pairings.
+pair again. If it is still silent, unplug the Echo for 30 seconds.
+`deploy/bluetooth-roles.lua` prevents this for new pairings.
 
 ### Spotify
 The Pi can also be a speaker in the Spotify app, using
@@ -319,7 +325,8 @@ on a USB stick, point `KAM_MUSIC_DIR` at its mount path.
 
 Covers library scanning, tag parsing, favorites, suggestions, search, all three
 artwork paths (embedded / sidecar / placeholder), audio streaming with HTTP
-range requests, play recording, and the served page — all against a throwaway
+range requests, play recording, remote control, the power button's helper, the
+Spotify hand-off, and the served page — all against a throwaway
 music/data folder, no network.
 
 ---
@@ -336,6 +343,8 @@ music/data folder, no network.
   `journalctl -u kids-audio-kiosk -f` and `systemctl status kids-audio-server`.
 - **Stuck on "Getting the music ready"** → the Pi can't reach the server. Check
   Wi-Fi and `KAM_URL` in `/etc/default/kids-audio`.
+- **Remote control says "not connected"** → check that the Pi is on and the player
+  is open, and that `KAM_KIOSK_IPS` on the server matches the Pi's address.
 - **Not in the Spotify app** → the phone must be on the same Wi-Fi. Check
   `journalctl -u kids-audio-spotify -n 30`.
 - **Wrong/ugly cover** → embed proper art in the mp3, or drop a `cover.jpg` in
