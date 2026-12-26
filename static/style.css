@@ -13,10 +13,11 @@
   --accent: #8b6cf0;     /* brightened so it pops on dark */
   --accent-ink: #ffffff;
   --heart: #ff6a93;
-  --fun: #ffc84a;        /* the All music button */
+  --fun: #ffc84a;        /* the chosen tab */
   --tile: 190px;         /* album tile size */
   --radius: 26px;
   --np-height: 128px;    /* now-playing bar height */
+  --top: 100px;          /* top bar height */
   --shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
   color-scheme: dark;
 }
@@ -41,40 +42,21 @@ html, body {
 
 /* ---------- Top bar ---------- */
 .topbar {
-  height: 76px;
+  height: var(--top);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
+  gap: 14px;
+  padding: 0 22px;
   background: var(--bar);
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line);
 }
-.brand { font-size: 32px; font-weight: 800; letter-spacing: .5px; }
-.brand-emoji { font-size: 30px; }
-
-.search-pill, .browse-pill {
-  font: inherit;
-  font-size: 24px;
-  font-weight: 700;
-  padding: 12px 28px;
-  border: none;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: var(--shadow);
-  cursor: pointer;
-}
-.search-pill:active, .browse-pill:active { transform: scale(0.96); }
-.browse-pill { margin-left: auto; margin-right: 14px; background: var(--fun); color: #2b2200; }
-.mag { margin-right: 6px; }
-
 /* ---------- Power (touchscreen only) ---------- */
 .power { display: none; }
 .kiosk .power {
   display: block;
   width: 48px; height: 48px;
-  margin-left: 14px; padding: 0;
+  flex: 0 0 auto; padding: 0;
   border: none; border-radius: 50%;
   background: var(--btn);
   touch-action: none;
@@ -101,60 +83,10 @@ html, body {
 .power-no { background: var(--accent); }
 .power-yes { background: var(--btn); }
 
-/* ---------- Main scroll area ---------- */
-#main {
-  height: calc(100% - 76px - var(--np-height));
-  overflow-y: auto;
-  padding: 10px 0 20px;
-}
-body.no-np #main { height: calc(100% - 76px); }
-
-.rail-section { margin: 6px 0 10px; }
-.rail-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 24px 6px;
-}
-.rail-head h2 {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-}
-.rail-emoji { font-size: 28px; }
-
-.rail-nav { display: flex; gap: 12px; }
-.arrow {
-  width: 62px; height: 62px;
-  border: none;
-  border-radius: 50%;
-  background: var(--card);
-  color: var(--accent);
-  font-size: 40px;
-  line-height: 1;
-  font-weight: 800;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-}
-.arrow:active { transform: scale(0.92); }
-
-/* ---------- Rails ---------- */
-.rail {
-  display: flex;
-  gap: 20px;
-  overflow-x: auto;
-  scroll-behavior: smooth;
-  scroll-snap-type: x proximity;
-  padding: 10px 24px 18px;
-  scroll-padding: 0 24px;
-  scrollbar-width: none;
-}
-.rail::-webkit-scrollbar { display: none; }
-
+/* ---------- Song tiles ---------- */
 .tile {
   flex: 0 0 var(--tile);
   width: var(--tile);
-  scroll-snap-align: start;
   background: transparent;
   border: none;
   padding: 0;
@@ -437,22 +369,21 @@ input[type="range"]::-moz-range-thumb {
   font-size: 22px; padding: 30px;
 }
 
-/* ---------- All music ---------- */
-.browse { bottom: var(--np-height); }   /* keep the now-playing bar in reach */
-body.no-np .browse { bottom: 0; }
+/* ---------- Home ---------- */
 .browse-top { display: flex; align-items: center; gap: 16px; padding: 14px 22px; }
-.browse-back {
+.round-btn {
   flex: 0 0 auto;
-  width: 72px; height: 72px;
+  width: 72px; height: 72px; padding: 0;
   border: none; border-radius: 50%;
   background: var(--accent); color: #fff;
   font-size: 48px; line-height: 1; font-weight: 800;
   box-shadow: var(--shadow); cursor: pointer;
 }
-.browse-back:active { transform: scale(0.92); }
+.round-btn:active { transform: scale(0.92); }
+#searchOpen { font-size: 34px; }
 .browse-tabs { flex: 1 1 auto; display: flex; gap: 12px; }
 .browse-tab {
-  flex: 1 1 0;
+  flex: 1 1 auto; padding: 0 8px; white-space: nowrap;
   height: 72px;
   font: inherit; font-size: 24px; font-weight: 800;
   border: none; border-radius: 999px;
@@ -476,6 +407,8 @@ body.no-np .browse { bottom: 0; }
   align-content: start;
   scrollbar-width: none;
 }
+#browseGrid { height: calc(100% - var(--top) - var(--np-height)); padding-top: 16px; }
+.no-np #browseGrid { height: calc(100% - var(--top)); }
 .browse-grid .tile { width: 100%; min-width: 0; }
 .browse-grid .tile-art-wrap { width: 100%; height: auto; aspect-ratio: 1 / 1; }
 /* A stack of covers: tapping opens it. */
@@ -533,26 +466,23 @@ body.no-np .browse { bottom: 0; }
 .key.action { background: var(--accent); color: #fff; }
 
 @media (max-width: 900px) {
-  :root { --tile: 150px; --np-height: 120px; }
+  :root { --tile: 150px; --np-height: 120px; --top: 84px; }
+  .topbar { padding: 0 12px; gap: 8px; }
+  .browse-tabs { gap: 6px; }
+  .browse-tab { height: 60px; font-size: 13px; padding: 0; flex-basis: 0; }
+  .browse-tab span { display: block; font-size: 24px; line-height: 1.1; }
+  .round-btn { width: 56px; height: 56px; font-size: 38px; }
+  #searchOpen { font-size: 26px; }
   .key { min-width: 52px; height: 58px; font-size: 22px; }
   .key.space { min-width: 260px; }
 }
 
 /* ---------- Compact landscape (7" 800x480 screen) ---------- */
 @media (max-height: 560px) and (orientation: landscape) {
-  :root { --tile: 150px; --radius: 20px; --np-height: 92px; --top: 58px; }
+  :root { --tile: 150px; --radius: 20px; --np-height: 92px; --top: 74px; }
 
-  .topbar { height: var(--top); padding: 0 16px; }
-  .brand, .brand-emoji { font-size: 24px; }
-  .search-pill, .browse-pill { font-size: 20px; padding: 9px 22px; }
-  #main { height: calc(100% - var(--top) - var(--np-height)); padding: 0 0 10px; }
-  body.no-np #main { height: calc(100% - var(--top)); }
+  .topbar { padding: 0 16px; gap: 10px; }
 
-  .rail-section { margin: 0; }
-  .rail-head { padding: 6px 16px 0; }
-  .rail-head h2, .rail-emoji { font-size: 22px; }
-  .arrow { width: 48px; height: 48px; font-size: 32px; }
-  .rail { gap: 16px; padding: 8px 16px 10px; scroll-padding: 0 16px; }
   .tile-title { margin-top: 6px; font-size: 18px; white-space: nowrap; text-overflow: ellipsis; }
   .tile-artist { margin-top: 0; font-size: 15px; }
 
@@ -591,11 +521,13 @@ body.no-np .browse { bottom: 0; }
   .nps-upnext { font-size: 16px; max-width: 100%; }
 
   .browse-top { padding: 8px 16px; gap: 12px; }
-  .browse-back { width: 58px; height: 58px; font-size: 40px; }
-  .browse-tab { height: 58px; font-size: 20px; }
-  .browse-tab span { font-size: 26px; }
+  .round-btn { width: 58px; height: 58px; font-size: 40px; }
+  .browse-tabs { gap: 8px; }
+  .browse-tab { height: 58px; font-size: 19px; flex-basis: auto; }
+  .browse-tab span { display: inline; font-size: 24px; }
   .browse-group { font-size: 24px; }
-  .browse-grid { grid-template-columns: repeat(4, 1fr); gap: 14px 18px; padding: 6px 16px 14px; }
+  .browse-grid { grid-template-columns: repeat(4, 1fr); gap: 14px 18px; padding: 10px 16px 14px; }
+  #browseGrid { padding-top: 12px; }
 
   .search-top { padding: 8px 16px; gap: 12px; }
   .search-field { padding: 4px 8px 4px 18px; }

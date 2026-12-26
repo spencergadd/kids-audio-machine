@@ -4,7 +4,6 @@ Everything the UI needs is here:
   GET  /                       -> the app (static/index.html)
   GET  /api/status             -> library size + counts
   GET  /api/favorites          -> ordered favorite tracks
-  GET  /api/suggested          -> suggested tracks
   GET  /api/songs              -> every song, in folder order
   GET  /api/search?q=...       -> search results
   GET  /api/track/<id>         -> one track (with is_favorite)
@@ -18,11 +17,11 @@ Everything the UI needs is here:
   POST /api/playlists          -> create {"name", "emoji"}
   PATCH, DEL /api/playlists/<id>            -> rename, delete
   PUT, DEL   /api/playlists/<id>/songs/<id> -> add, remove a song
-  GET, PUT /api/layout         -> home screen rows [{"id", "show"}], in order
+  GET, PATCH /api/settings     -> {"favorites": bool}, show hearts and Favorites
   POST /api/remote             -> control the kiosk, see "Remote control" in the README
   GET  /api/remote/state       -> what the kiosk is playing
   POST /api/remote/kiosk/poll, /state -> used by the kiosk itself
-  POST /api/played/<id>        -> record a play (for suggestions)
+  POST /api/played/<id>        -> count a play
   POST /api/rescan             -> re-read the music folder
 """
 from __future__ import annotations
@@ -33,8 +32,7 @@ from . import config
 from .artwork import get_art
 from .library import Track, library
 from .remote import RemoteError, remote
-from .store import HOME_ROWS, store
-from .suggestions import suggested
+from .store import SETTINGS, store
 
 bp = Blueprint("kam", __name__)
 
@@ -165,28 +163,19 @@ def change_playlist_song(playlist_id, track_id):
     return jsonify({"ok": True})
 
 
-@bp.route("/api/layout")
-def get_layout():
-    return jsonify(store.layout())
+@bp.route("/api/settings")
+def get_settings():
+    return jsonify(store.settings())
 
 
-@bp.route("/api/layout", methods=["PUT"])
-def set_layout():
-    rows = request.get_json(silent=True)
-    try:
-        rows = [{"id": r["id"], "show": bool(r["show"])} for r in rows]
-        valid = sorted(r["id"] for r in rows) == sorted(HOME_ROWS)
-    except (TypeError, KeyError):
-        valid = False
-    if not valid:
-        return jsonify({"error": "Each row must be listed once"}), 400
-    store.set_layout(rows)
-    return jsonify({"ok": True})
-
-
-@bp.route("/api/suggested")
-def get_suggested():
-    return jsonify(_track_list_json(suggested(config.SUGGESTED_COUNT)))
+@bp.route("/api/settings", methods=["PATCH"])
+def change_settings():
+    changes = request.get_json(silent=True)
+    if not isinstance(changes, dict) or not changes or any(
+            k not in SETTINGS or not isinstance(v, bool) for k, v in changes.items()):
+        return jsonify({"error": "Unknown setting"}), 400
+    store.set_settings(changes)
+    return jsonify(store.settings())
 
 
 @bp.route("/api/songs")

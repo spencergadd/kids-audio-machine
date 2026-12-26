@@ -81,7 +81,7 @@ class AppTests(unittest.TestCase):
         cls.c = cls.app.test_client()
 
     def _all_tracks(self):
-        return self.c.get("/api/suggested").get_json()
+        return self.c.get("/api/songs").get_json()
 
     def _find(self, title):
         for t in library.all():
@@ -119,14 +119,6 @@ class AppTests(unittest.TestCase):
     def test_04_favorite_unknown_track_404(self):
         self.assertEqual(self.c.post("/api/favorites/doesnotexist").status_code, 404)
 
-    def test_05_suggested_excludes_favorites(self):
-        tid = self._find("Gamma Jam")
-        self.c.post("/api/favorites/" + tid)
-        sug_ids = [t["id"] for t in self.c.get("/api/suggested").get_json()]
-        self.assertNotIn(tid, sug_ids)
-        self.c.delete("/api/favorites/" + tid)  # cleanup
-
-    # -- search ------------------------------------------------------------
     def test_06_search(self):
         res = self.c.get("/api/search?q=beta").get_json()
         self.assertEqual(len(res), 1)
@@ -214,23 +206,20 @@ class AppTests(unittest.TestCase):
     def test_22_parents_page(self):
         self.assertIn(b"New playlist", self.c.get("/parents").data)
 
-    # -- home screen layout ------------------------------------------------
-    def test_23_layout(self):
-        rows = self.c.get("/api/layout").get_json()
-        self.assertEqual([r["id"] for r in rows], ["playlists", "favorites", "suggested"])
-        self.assertTrue(all(r["show"] for r in rows))
-        rows = [rows[2], {"id": "favorites", "show": False}, rows[0]]
-        self.assertEqual(self.c.put("/api/layout", json=rows).status_code, 200)
-        self.assertEqual(self.c.get("/api/layout").get_json(), rows)
-        for bad in (None, {}, [], rows[:2], rows + rows[:1], [{"id": "x", "show": True}] * 3, [1, 2, 3]):
-            self.assertEqual(self.c.put("/api/layout", json=bad).status_code, 400)
-        self.assertEqual(self.c.get("/api/layout").get_json(), rows)
+    # -- settings ----------------------------------------------------------
+    def test_23_settings(self):
+        self.assertEqual(self.c.get("/api/settings").get_json(), {"favorites": False})
+        self.assertEqual(self.c.patch("/api/settings", json={"favorites": True}).status_code, 200)
+        for bad in (None, {}, [], {"x": True}, {"favorites": "yes"}):
+            self.assertEqual(self.c.patch("/api/settings", json=bad).status_code, 400)
+        self.assertEqual(self.c.get("/api/settings").get_json(), {"favorites": True})
+        self.c.patch("/api/settings", json={"favorites": False})
 
     # -- static page -------------------------------------------------------
     def test_13_index_served(self):
         r = self.c.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertIn(b"Favorites", r.data)
+        self.assertIn(b"Playlists", r.data)
 
     # -- formats, hidden folders, rescans ----------------------------------
     def _with_files(self, build):

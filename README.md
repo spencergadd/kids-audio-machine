@@ -4,16 +4,16 @@ A simple, kid-friendly music player for a Raspberry Pi 4 with a 7" 800x480
 touchscreen and a USB, wired or Bluetooth speaker (larger screens such as 1280x800 work too).
 Big album-cover buttons, no menus to get lost in.
 
-- **⭐ Favorites** — a left/right scrollable rail of the songs you've starred.
-- **✨ Suggested** — a rail that surfaces familiar + fresh songs, refreshed daily.
-- **🎧 Playlists** — big picture buttons that start playing at once. Tap **+** on a
-  song to put it in a playlist or take it out.
-- **🎶 All music** — every song as a cover, or grouped by singer or album.
+- **Home** — every song as a big cover, or grouped with the **🎵 Songs**, **🎤 Artists**,
+  **💿 Albums** and **🎧 Playlists** buttons at the top.
+- **🎧 Playlists** — tapping one starts it. Tap **+** on a song to put it in a
+  playlist or take it out.
+- **⭐ Favorites** — off by default; see [Favorites](#favorites).
 - **🔍 Search** — a full-screen search with a big on-screen keyboard.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
-- **Auto-advance**: when a song ends, the next one in the rail plays automatically.
+- **Auto-advance**: when a song ends, the next one on the screen plays automatically.
 - **Off button** — hold for 3 seconds to turn the Pi off safely.
-- **For parents** — arrange the home screen and playlists at `/parents`, play through
+- **For parents** — manage playlists at `/parents`, play through
   a [Bluetooth speaker](#bluetooth-speaker), use it as a [Spotify speaker](#spotify)
   (not tested with real playback yet), or control it from
   [Home Assistant](#remote-control).
@@ -58,9 +58,8 @@ server/            Python backend
   config.py          paths + settings (all overridable via env vars)
   library.py         scans music folder, reads ID3 tags
   artwork.py         embedded art → sidecar image → generated placeholder
-  store.py           favorites, playlists, layout + play counts as JSON (atomic writes)
+  store.py           favorites, playlists, settings + play counts as JSON (atomic writes)
   remote.py          passes remote commands to the kiosk
-  suggestions.py     picks the "Suggested" rail
   routes.py          the HTTP API
   __main__.py        `python -m server` → runs waitress
 static/            the touch UI (index.html, style.css, app.js) — no frameworks
@@ -118,14 +117,15 @@ Put an empty file named `.nokids` in a folder to hide it and its subfolders.
 Song/artist/album come from the mp3's tags. If a file has no title tag, the
 filename is used (a leading track number like `03 - ` is stripped).
 
-### Playlists and the home screen
-Create, rename and delete playlists, and choose which rows the home screen shows, from a phone or computer at
+### Playlists
+Create, fill, rename and delete playlists from a phone or computer at
 `http://<server>:8080/parents`. The player has no link to that page, and it has
 no login.
 
-### Setting favorites
-Tap the **♥** in the corner of any song tile (or the heart in the Now Playing
-bar). Starred songs appear in the **Favorites** rail, which is hidden while it is empty. Tap again to remove.
+### Favorites
+Off by default, since very young kids don't need it. Turn it on under **Settings**
+at `/parents`: every song gets a **♥** to tap, and a **Favorites** list appears under
+Playlists. Turning it off keeps the list.
 
 ---
 
@@ -308,7 +308,6 @@ EOF
 | `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never) |
 | `KAM_SPOTIFY_NAME`  | `Kids Player`      | Name shown in the Spotify app            |
 | `KAM_KIOSK_IPS`     | any                | Addresses that may act as the kiosk, separated by commas |
-| `KAM_SUGGESTED_COUNT`| `24`              | Tiles in the Suggested rail              |
 | `KAM_SEARCH_LIMIT`  | `60`               | Max search results                       |
 | `KAM_ART_SIZE`      | `320`              | Default album image size (px)            |
 
@@ -323,7 +322,7 @@ on a USB stick, point `KAM_MUSIC_DIR` at its mount path.
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Covers library scanning, tag parsing, favorites, suggestions, search, all three
+Covers library scanning, tag parsing, favorites, playlists, search, all three
 artwork paths (embedded / sidecar / placeholder), audio streaming with HTTP
 range requests, play recording, remote control, the power button's helper, the
 Spotify hand-off, and the served page — all against a throwaway

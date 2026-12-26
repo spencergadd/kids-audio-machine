@@ -8,15 +8,17 @@
   <script>if (new URLSearchParams(location.search).has("kiosk")) document.documentElement.classList.add("kiosk");</script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="no-favorites">
   <header class="topbar">
-    <div class="brand"><span class="brand-emoji">🎵</span> Music</div>
-    <button id="browseOpen" class="browse-pill" aria-label="See all the music">
-      <span class="mag">🎶</span> All music
-    </button>
-    <button id="searchOpen" class="search-pill" aria-label="Search for a song">
-      <span class="mag">🔍</span> Search
-    </button>
+    <button class="round-btn" id="browseBack" aria-label="Go back" hidden>‹</button>
+    <nav class="browse-tabs" id="browseTabs">
+      <button class="browse-tab on" data-view="songs"><span>🎵</span> Songs</button>
+      <button class="browse-tab" data-view="artist"><span>🎤</span> Artists</button>
+      <button class="browse-tab" data-view="album"><span>💿</span> Albums</button>
+      <button class="browse-tab" data-view="playlists"><span>🎧</span> Playlists</button>
+    </nav>
+    <div class="browse-group" id="browseGroup" hidden></div>
+    <button class="round-btn" id="searchOpen" aria-label="Search for a song">🔍</button>
     <button id="powerHold" class="power" aria-label="Hold to turn off">
       <svg viewBox="0 0 48 48" aria-hidden="true">
         <circle class="power-ring" cx="24" cy="24" r="21" pathLength="100"/>
@@ -25,43 +27,7 @@
     </button>
   </header>
 
-  <main id="main">
-    <!-- Playlists -->
-    <section class="rail-section" id="plSection" hidden>
-      <div class="rail-head">
-        <h2><span class="rail-emoji">🎧</span> Playlists</h2>
-        <div class="rail-nav">
-          <button class="arrow" data-scroll="plRail" data-dir="-1" aria-label="Scroll left">‹</button>
-          <button class="arrow" data-scroll="plRail" data-dir="1" aria-label="Scroll right">›</button>
-        </div>
-      </div>
-      <div class="rail" id="plRail" tabindex="0"></div>
-    </section>
-
-    <!-- Favorites -->
-    <section class="rail-section" id="favSection" hidden>
-      <div class="rail-head">
-        <h2><span class="rail-emoji">⭐</span> Favorites</h2>
-        <div class="rail-nav">
-          <button class="arrow" data-scroll="favRail" data-dir="-1" aria-label="Scroll left">‹</button>
-          <button class="arrow" data-scroll="favRail" data-dir="1" aria-label="Scroll right">›</button>
-        </div>
-      </div>
-      <div class="rail" id="favRail" tabindex="0"></div>
-    </section>
-
-    <!-- Suggested -->
-    <section class="rail-section" id="sugSection" hidden>
-      <div class="rail-head">
-        <h2><span class="rail-emoji">✨</span> Suggested</h2>
-        <div class="rail-nav">
-          <button class="arrow" data-scroll="sugRail" data-dir="-1" aria-label="Scroll left">‹</button>
-          <button class="arrow" data-scroll="sugRail" data-dir="1" aria-label="Scroll right">›</button>
-        </div>
-      </div>
-      <div class="rail" id="sugRail" tabindex="0"></div>
-    </section>
-  </main>
+  <main class="browse-grid" id="browseGrid"></main>
 
   <!-- Now playing bar -->
   <footer class="nowplaying" id="nowPlaying" hidden>
@@ -119,24 +85,10 @@
     </div>
   </div>
 
-  <!-- All music -->
-  <div class="overlay browse" id="browseOverlay" hidden>
-    <div class="browse-top">
-      <button class="browse-back" id="browseBack" aria-label="Go back">‹</button>
-      <div class="browse-tabs" id="browseTabs">
-        <button class="browse-tab" data-view="songs"><span>🎵</span> Songs</button>
-        <button class="browse-tab" data-view="artist"><span>🎤</span> Singers</button>
-        <button class="browse-tab" data-view="album"><span>💿</span> Albums</button>
-      </div>
-      <div class="browse-group" id="browseGroup" hidden></div>
-    </div>
-    <div class="browse-grid" id="browseGrid"></div>
-  </div>
-
   <!-- Put a song in a playlist, or take it out -->
   <div class="overlay picker" id="picker" hidden>
     <div class="browse-top">
-      <button class="browse-back" id="pickerClose" aria-label="Go back">‹</button>
+      <button class="round-btn" id="pickerClose" aria-label="Go back">‹</button>
       <img class="picker-art" id="pickerArt" alt="">
       <div class="browse-group" id="pickerTitle"></div>
     </div>

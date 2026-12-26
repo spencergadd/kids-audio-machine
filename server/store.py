@@ -1,4 +1,4 @@
-"""Persistent state: favorites, playlists and play history.
+"""Persistent state: favorites, playlists, settings and play history.
 
 Stored as small JSON files in DATA_DIR. Writes are atomic (write temp +
 rename) and guarded by a lock so concurrent requests cannot corrupt them.
@@ -17,8 +17,7 @@ from . import config
 
 _lock = threading.RLock()
 
-# Rows of the home screen, in their usual order.
-HOME_ROWS = ("playlists", "favorites", "suggested")
+SETTINGS = {"favorites": False}     # defaults
 
 
 def _load(path: Path, default):
@@ -48,7 +47,7 @@ class Store:
     def __init__(self) -> None:
         self._fav_path = config.DATA_DIR / "favorites.json"
         self._playlist_path = config.DATA_DIR / "playlists.json"
-        self._layout_path = config.DATA_DIR / "layout.json"
+        self._settings_path = config.DATA_DIR / "settings.json"
         self._play_path = config.DATA_DIR / "playcounts.json"
 
     # -- favorites (ordered list of track ids) -----------------------------
@@ -128,16 +127,14 @@ class Store:
                 playlist["tracks"].append(track_id)
         return self._change_playlist(playlist_id, change)
 
-    # -- home screen: ordered [{"id", "show"}] ------------------------------
+    # -- settings ----------------------------------------------------------
 
-    def layout(self) -> list[dict]:
-        rows = _load(self._layout_path, {"rows": []})["rows"]
-        saved = {r["id"] for r in rows}
-        return rows + [{"id": r, "show": True} for r in HOME_ROWS if r not in saved]
+    def settings(self) -> dict:
+        return {**SETTINGS, **_load(self._settings_path, {})}
 
-    def set_layout(self, rows: list[dict]) -> None:
+    def set_settings(self, changes: dict) -> None:
         with _lock:
-            _save_atomic(self._layout_path, {"rows": rows})
+            _save_atomic(self._settings_path, {**self.settings(), **changes})
 
     # -- play history ------------------------------------------------------
 

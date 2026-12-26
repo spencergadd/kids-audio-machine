@@ -9,12 +9,11 @@ async function getJson(url) {
 }
 const api = {
   favorites: () => getJson("/api/favorites"),
-  suggested: () => getJson("/api/suggested"),
   songs: () => getJson("/api/songs"),
   search: (q) => getJson("/api/search?q=" + encodeURIComponent(q)),
   addFav: (id) => fetch("/api/favorites/" + id, { method: "POST" }),
   delFav: (id) => fetch("/api/favorites/" + id, { method: "DELETE" }),
-  layout: () => getJson("/api/layout"),
+  settings: () => getJson("/api/settings"),
   playlists: () => getJson("/api/playlists"),
   setInPlaylist: (pl, id, on) =>
     fetch("/api/playlists/" + pl + "/songs/" + id, { method: on ? "PUT" : "DELETE" }),
@@ -30,12 +29,11 @@ let current = null;     // current track object
 
 // Cached lists so we can re-render hearts after a favorite toggle
 let favTracks = [];
-let sugTracks = [];
 let searchTracks = [];
 let allTracks = [];       // every song
-let layout = [];          // home screen rows, in order
+let showFavorites = false; // set on the parents' page
 let playlists = [];       // each with its own tracks
-let browseTracks = [];    // songs shown on the All music screen
+let browseTracks = [];    // songs in the grid
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -120,59 +118,30 @@ function renderRail(el, tracks, context) {
 // ---------------------------------------------------------------------------
 const sameTracks = (a, b) => a.length === b.length && a.every((t, i) => t.id === b[i].id);
 
-async function loadFavorites() {
-  favTracks = await api.favorites();
-  renderRail($("favRail"), favTracks, "fav");
-  showRows();
-}
-
-// Rows with nothing in them stay hidden.
-function showRows() {
-  const sections = {
-    playlists: [$("plSection"), playlists],
-    favorites: [$("favSection"), favTracks],
-    suggested: [$("sugSection"), sugTracks],
-  };
-  layout.forEach(({ id, show }) => {
-    const [section, items] = sections[id];
-    section.hidden = !show || !items.length;
-  });
-  return sections;
-}
-
-function applyLayout() {
-  const sections = showRows();
-  layout.forEach(({ id }) => $("main").appendChild(sections[id][0]));
-  const favorites = layout.find((row) => row.id === "favorites");
-  document.body.classList.toggle("no-favorites", !favorites.show);
-}
-
 // ---------------------------------------------------------------------------
 // Connection: reload when the server comes back, pick up new songs when idle
 // ---------------------------------------------------------------------------
 const REFRESH_MS = 5 * 60 * 1000;
 const IDLE_MS = 60 * 1000;
 let reconnecting = null;
+let loaded = "";           // what the server last sent
 let lastTouch = 0;
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
 
 async function refresh() {
-  const [fav, sug, pls, rows] =
-    await Promise.all([api.favorites(), api.suggested(), api.playlists(), api.layout()]);
-  if (JSON.stringify(pls) !== JSON.stringify(playlists)) {
-    playlists = pls;
-    renderPlaylists();
-  }
-  if (!sameTracks(fav, favTracks)) await loadFavorites();
-  if (!sameTracks(sug, sugTracks)) {
-    sugTracks = sug;
-    renderRail($("sugRail"), sugTracks, "sug");
-    showRows();
-  }
-  if (JSON.stringify(rows) !== JSON.stringify(layout)) {
-    layout = rows;
-    applyLayout();
-  }
+  const [songs, pls, favs, settings] =
+    await Promise.all([api.songs(), api.playlists(), api.favorites(), api.settings()]);
+  const next = JSON.stringify([songs, pls, favs, settings]);
+  if (next === loaded) return;
+  loaded = next;
+  allTracks = songs;
+  playlists = pls;
+  favTracks = favs;
+  showFavorites = settings.favorites;
+  document.body.classList.toggle("no-favorites", !showFavorites);
+  document.body.classList.toggle("no-playlists", !playlists.length);
+  if (openPlaylist && findPlaylist(openPlaylist)) showPlaylist();
+  else if (openPlaylist || !browseGroupOpen) keepScroll(() => showBrowse(browseView));
 }
 
 // Resolves once the server answers. Shows a banner while it doesn't.
@@ -201,8 +170,6 @@ setInterval(() => {
 // Playback
 // ---------------------------------------------------------------------------
 function contextList(context) {
-  if (context === "fav") return favTracks;
-  if (context === "sug") return sugTracks;
   if (context === "search") return searchTracks;
   if (context === "browse") return browseTracks;
   return [current].filter(Boolean);
@@ -325,15 +292,14 @@ async function toggleFavorite(track) {
   } catch (e) { /* ignore network hiccups */ }
 
   // Reflect the new state everywhere this track appears.
-  [favTracks, sugTracks, searchTracks, allTracks, queue, ...playlists.map((p) => p.tracks)].forEach((list) => {
+  [favTracks, searchTracks, allTracks, queue, ...playlists.map((p) => p.tracks)].forEach((list) => {
     const t = list.find((x) => x.id === track.id);
     if (t) t.is_favorite = makeFav;
   });
   if (current && current.id === track.id) current.is_favorite = makeFav;
 
-  try { await loadFavorites(); } catch (e) { reconnect(); }
-  // Re-render other rails so their hearts update too.
-  renderRail($("sugRail"), sugTracks, "sug");
+  try { favTracks = await api.favorites(); } catch (e) { reconnect(); }
+  if (openPlaylist === "favorites") showPlaylist();
   if (!$("searchOverlay").hidden) renderSearchResults(searchTracks);
   // Update in place, so the grid keeps its scroll position.
   document.querySelectorAll('#browseGrid .tile[data-id="' + track.id + '"] .tile-heart')
@@ -341,17 +307,6 @@ async function toggleFavorite(track) {
   updateNowPlaying();
   markPlayingTiles();
 }
-
-// ---------------------------------------------------------------------------
-// Rail arrows
-// ---------------------------------------------------------------------------
-document.querySelectorAll(".arrow").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const rail = $(btn.dataset.scroll);
-    const dir = parseInt(btn.dataset.dir, 10);
-    rail.scrollBy({ left: dir * rail.clientWidth * 0.8, behavior: "smooth" });
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Audio element events
@@ -368,7 +323,7 @@ audio.addEventListener("error", async () => {
   if (!track || !audio.error) return;
   const at = audio.currentTime;
   let online = true;
-  try { await api.favorites(); } catch (e) { online = false; }
+  try { await api.settings(); } catch (e) { online = false; }
   if (online) {                                         // the file is the problem
     if (current === track) playNext();
     return;
@@ -442,7 +397,7 @@ $("npsVol").addEventListener("input", () => setVolume(parseInt($("npsVol").value
 setVolume(80);
 
 // ---------------------------------------------------------------------------
-// All music: every song, or grouped by singer or album
+// Home: every song, or grouped by artist, album or playlist
 // ---------------------------------------------------------------------------
 let browseView = "songs";
 let browseGroupOpen = false;
@@ -450,30 +405,13 @@ let openPlaylist = null;  // the playlist showing, if any
 let browseScroll = 0;     // where the group list was, for coming back to it
 const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, ignorePunctuation: true });
 
-async function openBrowse() {
-  openPlaylist = null;
-  $("browseOverlay").hidden = false;
-  showBrowse("songs");
-  try {
-    const tracks = await api.songs();
-    if (sameTracks(tracks, allTracks)) {
-      tracks.forEach((t, i) => { allTracks[i].is_favorite = t.is_favorite; });
-    } else {
-      allTracks = tracks;
-    }
-    if (!browseGroupOpen) showBrowse(browseView);
-  } catch (e) {
-    $("browseOverlay").hidden = true;
-    reconnect();
-  }
+function keepScroll(render) {
+  const scroll = $("browseGrid").scrollTop;
+  render();
+  $("browseGrid").scrollTop = scroll;
 }
 
 function browseBack() {
-  if (!browseGroupOpen || openPlaylist) {
-    openPlaylist = null;
-    $("browseOverlay").hidden = true;
-    return;
-  }
   showBrowse(browseView);
   $("browseGrid").scrollTop = browseScroll;
 }
@@ -487,12 +425,18 @@ function showSongs(tracks) {
 function showBrowse(view) {
   browseView = view;
   browseGroupOpen = false;
+  openPlaylist = null;
+  $("browseBack").hidden = true;
   $("browseTabs").hidden = false;
   $("browseGroup").hidden = true;
   document.querySelectorAll(".browse-tab")
     .forEach((tab) => tab.classList.toggle("on", tab.dataset.view === view));
   if (view === "songs") {
     showSongs(allTracks.slice().sort((a, b) => byName(a.title, b.title)));
+    return;
+  }
+  if (view === "playlists") {
+    showPlaylists();
     return;
   }
   const groups = new Map();
@@ -510,6 +454,7 @@ function showBrowse(view) {
 
 function showGroup(name, tracks) {
   browseGroupOpen = true;
+  $("browseBack").hidden = false;
   $("browseTabs").hidden = true;
   $("browseGroup").hidden = false;
   $("browseGroup").textContent = name;
@@ -536,7 +481,6 @@ function makeGroupTile({ name, tracks }) {
   return group;
 }
 
-$("browseOpen").addEventListener("click", openBrowse);
 $("browseBack").addEventListener("click", browseBack);
 document.querySelectorAll(".browse-tab")
   .forEach((tab) => tab.addEventListener("click", () => showBrowse(tab.dataset.view)));
@@ -558,33 +502,44 @@ function makePlaylistTile(pl) {
   return tile;
 }
 
-function renderPlaylists() {
-  document.body.classList.toggle("no-playlists", !playlists.length);
-  showRows();
-  $("plRail").replaceChildren(...playlists.map((pl) => {
+const favoritesList = () => ({ id: "favorites", emoji: "⭐", name: "Favorites", tracks: favTracks });
+const findPlaylist = (id) =>
+  id === "favorites" ? showFavorites && favoritesList() : playlists.find((p) => p.id === id);
+
+function showGridMessage(text) {
+  const message = document.createElement("div");
+  message.className = "search-empty";
+  message.textContent = text;
+  $("browseGrid").replaceChildren(message);
+}
+
+function showPlaylists() {
+  const lists = showFavorites ? [favoritesList(), ...playlists] : playlists;
+  $("browseGrid").replaceChildren(...lists.map((pl) => {
     const tile = makePlaylistTile(pl);
     tile.addEventListener("click", () => playPlaylist(pl.id));
     return tile;
   }));
+  $("browseGrid").scrollTop = 0;
+  if (!lists.length) showGridMessage("No playlists yet 🎧");
 }
 
 function playPlaylist(id) {
-  const pl = playlists.find((p) => p.id === id);
+  const pl = findPlaylist(id);
   if (!pl) return;
+  browseScroll = $("browseGrid").scrollTop;
   openPlaylist = id;
-  $("browseOverlay").hidden = false;
   showPlaylist();
+  $("browseGrid").scrollTop = 0;
   if (pl.tracks.length) playFromContext(pl.tracks[0], "browse");
 }
 
 function showPlaylist() {
-  const pl = playlists.find((p) => p.id === openPlaylist);
+  const pl = findPlaylist(openPlaylist);
   if (!pl) return;
-  const scroll = $("browseGrid").scrollTop;
-  showGroup(pl.emoji + " " + pl.name, pl.tracks);
-  $("browseGrid").scrollTop = scroll;
+  keepScroll(() => showGroup(pl.emoji + " " + pl.name, pl.tracks));
   if (!pl.tracks.length) {
-    $("browseGrid").innerHTML = '<div class="search-empty">Tap + on any song to put it here 🎶</div>';
+    showGridMessage("Tap " + (pl.id === "favorites" ? "♡" : "+") + " on any song to put it here 🎶");
   }
 }
 
@@ -617,7 +572,7 @@ function openPicker(track) {
 
 function closePicker() {
   $("picker").hidden = true;
-  if (openPlaylist && !$("browseOverlay").hidden) showPlaylist();
+  if (openPlaylist) showPlaylist();
 }
 
 $("pickerClose").addEventListener("click", closePicker);
@@ -839,7 +794,6 @@ if (document.documentElement.classList.contains("kiosk")) remoteLoop();
 // ---------------------------------------------------------------------------
 async function init() {
   buildKeyboard();
-  renderPlaylists();
   updateNowPlaying();              // hides the bar until something plays
   await reconnect();
 }

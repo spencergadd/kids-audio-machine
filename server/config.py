@@ -28,9 +28,6 @@ ART_CACHE_DIR = DATA_DIR / "art"
 HOST = os.environ.get("KAM_HOST", "127.0.0.1")
 PORT = int(os.environ.get("KAM_PORT", "8080"))
 
-# How many tiles to show in the "Suggested" rail.
-SUGGESTED_COUNT = int(os.environ.get("KAM_SUGGESTED_COUNT", "24"))
-
 # Max results returned by a search.
 SEARCH_LIMIT = int(os.environ.get("KAM_SEARCH_LIMIT", "60"))
 
