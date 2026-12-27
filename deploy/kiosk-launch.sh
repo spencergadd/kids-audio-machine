@@ -17,6 +17,11 @@ if [ -z "$BROWSER" ]; then
   exit 1
 fi
 
+# See flip-screen.sh.
+if [ "${KAM_SCREEN_FLIP:-}" = 1 ]; then
+  wlr-randr --output "$(wlr-randr | awk 'NR == 1 { print $1 }')" --transform 180 || true
+fi
+
 # A fresh, throwaway profile keeps the kiosk clean between boots.
 PROFILE="$(mktemp -d)"
 trap 'rm -rf "$PROFILE"' EXIT

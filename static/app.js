@@ -674,10 +674,11 @@ $("searchInput").addEventListener("input", (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Power: hold the button, then confirm. deploy/power-helper.py does the rest.
+// Power and Bluetooth: hold the button, then choose. deploy/power-helper.py does the rest.
 // ---------------------------------------------------------------------------
 const POWER_HOLD_MS = 3000;     // matches .power.holding in style.css
 const POWER_ASK_MS = 15000;
+const HELPER = "http://127.0.0.1:8090";
 let powerTimer = null;
 
 function holdPower(e) {
@@ -687,6 +688,7 @@ function holdPower(e) {
   powerTimer = setTimeout(() => {
     releasePower();
     $("powerAsk").hidden = false;
+    loadBluetooth();
     powerTimer = setTimeout(closePowerAsk, POWER_ASK_MS);
   }, POWER_HOLD_MS);
 }
@@ -700,6 +702,36 @@ function closePowerAsk() {
   $("powerAsk").hidden = true;
 }
 
+let bluetooth = null;           // "on", "off", or null when there is no speaker
+
+async function askHelper(path, options) {
+  const r = await fetch(HELPER + path, { cache: "no-store", signal: AbortSignal.timeout(20000), ...options });
+  if (!r.ok) throw new Error("helper " + r.status);
+  return (await r.json()).bluetooth;
+}
+async function loadBluetooth() {
+  const button = $("powerBluetooth");
+  button.hidden = true;
+  try { bluetooth = await askHelper("/bluetooth"); } catch (e) { bluetooth = null; }
+  button.disabled = false;
+  button.textContent = bluetooth === "on" ? "Turn off Bluetooth" : "Turn on Bluetooth";
+  button.hidden = !bluetooth;
+}
+async function switchBluetooth() {
+  const button = $("powerBluetooth");
+  button.disabled = true;
+  button.textContent = "One moment…";
+  clearTimeout(powerTimer);
+  try {
+    await askHelper("/bluetooth/" + (bluetooth === "on" ? "off" : "on"), { method: "POST" });
+    closePowerAsk();
+  } catch (e) {
+    button.textContent = "That didn't work";
+    powerTimer = setTimeout(closePowerAsk, 3000);
+  }
+}
+
+$("powerBluetooth").addEventListener("click", switchBluetooth);
 $("powerHold").addEventListener("pointerdown", holdPower);
 ["pointerup", "pointercancel", "pointerleave"]
   .forEach((type) => $("powerHold").addEventListener(type, releasePower));

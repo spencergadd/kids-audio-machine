@@ -12,7 +12,7 @@ Big album-cover buttons, no menus to get lost in.
 - **🔍 Search** — a full-screen search with a big on-screen keyboard.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
 - **Auto-advance**: when a song ends, the next one on the screen plays automatically.
-- **Off button** — hold for 3 seconds to turn the Pi off safely.
+- **Off button** — hold for 3 seconds to turn the Pi off safely, or Bluetooth off or on.
 - **For parents** — manage playlists at `/parents`, play through
   a [Bluetooth speaker](#bluetooth-speaker), use it as a [Spotify speaker](#spotify)
   (not tested with real playback yet), or control it from
@@ -186,15 +186,23 @@ sudo systemctl restart kids-audio-server
 sudo systemctl start kids-audio-kiosk
 ```
 
-### Turning the Pi off
+### Turning the Pi or Bluetooth off
 Hold the power button at the top right of the player for 3 seconds, then tap
-**Turn off**. Wait about 10 seconds before unplugging. To turn the Pi back on,
+**Power off**. Wait about 10 seconds before unplugging. To turn the Pi back on,
 unplug it and plug it in again.
 
+With a [Bluetooth speaker](#bluetooth-speaker) set up, the same screen has **Turn off
+Bluetooth**. Sound then goes to the wired output. **Turn on
+Bluetooth**, or a restart, reconnects the speaker.
+
 The button shows only on the Pi's own screen. The page comes from the server,
-which cannot turn the Pi off, so it asks `deploy/power-helper.py` on the Pi. That
+which cannot turn these off, so it asks `deploy/power-helper.py` on the Pi. That
 listens on `127.0.0.1:8090` only and accepts requests only from the player
 (`KAM_URL`).
+
+### Flipping the screen
+If the Pi is mounted the other way up, run `./deploy/flip-screen.sh on` and restart.
+It turns the picture, the touch and the startup text. `off` undoes it.
 
 ### Bluetooth speaker
 Put the speaker in pairing mode (for an Amazon Echo, say "Alexa, pair"), then run
@@ -306,6 +314,7 @@ EOF
 | `KAM_RESCAN_MINUTES`| `0`                | Look for new music this often (0 = only at startup) |
 | `KAM_URL`           | local server       | Server the screen connects to            |
 | `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never) |
+| `KAM_SCREEN_FLIP`   | off                | Set by `deploy/flip-screen.sh`           |
 | `KAM_SPOTIFY_NAME`  | `Kids Player`      | Name shown in the Spotify app            |
 | `KAM_KIOSK_IPS`     | any                | Addresses that may act as the kiosk, separated by commas |
 | `KAM_SEARCH_LIMIT`  | `60`               | Max search results                       |

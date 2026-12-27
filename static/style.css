@@ -75,13 +75,15 @@ html, body {
 .power-ask { align-items: center; justify-content: center; gap: 14px; z-index: 90; }
 .power-moon { font-size: 90px; line-height: 1; }
 .power-title { font-size: 36px; font-weight: 800; }
-.power-choices { display: flex; align-items: center; gap: 28px; margin-top: 18px; }
+.power-choices { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
 .power-choices button {
-  font: inherit; font-size: 24px; font-weight: 700;
-  padding: 20px 34px; border: none; border-radius: 999px; color: var(--accent-ink);
+  font: inherit; font-size: 22px; font-weight: 700;
+  padding: 20px 24px; border: none; border-radius: 999px; color: var(--accent-ink);
+  white-space: nowrap;
 }
 .power-no { background: var(--accent); }
 .power-yes { background: var(--btn); }
+.power-yes:disabled { opacity: .5; }
 
 /* ---------- Song tiles ---------- */
 .tile {

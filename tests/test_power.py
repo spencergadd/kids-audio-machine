@@ -1,4 +1,4 @@
-"""Tests for deploy/power-helper.py. Nothing is really turned off."""
+"""Tests for deploy/power-helper.py. Nothing is really turned on or off."""
 import http.client
 import importlib.util
 import threading
@@ -43,9 +43,32 @@ class PowerHelper(unittest.TestCase):
     def test_everything_else_is_refused(self):
         self.assertEqual(self.ask(origin="http://example.com")[0], 403)
         self.assertEqual(self.ask(origin=None)[0], 403)
-        self.assertEqual(self.ask(path="/")[0], 403)
-        self.assertEqual(self.ask(method="GET")[0], 501)
+        self.assertEqual(self.ask(path="/")[0], 404)
+        self.assertEqual(self.ask(method="GET")[0], 404)
+        self.assertEqual(self.ask(method="PUT")[0], 501)
         self.power_off.assert_not_called()
+
+    def test_bluetooth(self):
+        with mock.patch.object(helper, "bluetooth", return_value="on"), \
+                mock.patch.object(helper, "set_bluetooth", return_value=True) as change:
+            self.assertEqual(self.ask("GET", "/bluetooth"), (200, '{"bluetooth": "on"}'))
+            for origin in (None, "http://example.com"):
+                self.assertEqual(self.ask("GET", "/bluetooth", origin)[0], 403)
+                self.assertEqual(self.ask("POST", "/bluetooth/off", origin)[0], 403)
+            self.assertEqual(self.ask("POST", "/bluetooth/x")[0], 404)
+            change.assert_not_called()
+            self.assertEqual(self.ask("POST", "/bluetooth/off")[0], 200)
+            change.assert_called_once_with(False)
+            change.return_value = False
+            self.assertEqual(self.ask("POST", "/bluetooth/on")[0], 500)
+        self.power_off.assert_not_called()
+
+    def test_no_speaker_set_up(self):
+        with mock.patch.object(helper, "SPEAKER", Path("/nonexistent/x.service")), \
+                mock.patch.object(helper, "set_bluetooth") as change:
+            self.assertEqual(self.ask("GET", "/bluetooth"), (200, '{"bluetooth": null}'))
+            self.assertEqual(self.ask("POST", "/bluetooth/on")[0], 500)
+            change.assert_not_called()
 
     def test_failure_returns_to_the_player(self):
         self.power_off.return_value = False

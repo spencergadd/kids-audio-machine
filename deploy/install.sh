@@ -45,7 +45,7 @@ if [ $SCREEN = 1 ]; then
   # the emoji font draws the icons.
   chromium=chromium
   apt-cache show chromium >/dev/null 2>&1 || chromium=chromium-browser
-  packages+=("$chromium" python3 cage pipewire pipewire-pulse wireplumber fonts-noto-color-emoji)
+  packages+=("$chromium" python3 cage wlr-randr pipewire pipewire-pulse wireplumber fonts-noto-color-emoji)
 fi
 sudo apt-get install -y "${packages[@]}"
 chmod +x "$APPDIR"/deploy/*.sh "$APPDIR"/deploy/*.py
