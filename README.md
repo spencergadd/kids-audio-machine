@@ -11,6 +11,10 @@ Big album-cover buttons, no menus to get lost in.
 - **⭐ Favorites** — off by default; see [Favorites](#favorites).
 - **🔍 Search** — a full-screen search with a big on-screen keyboard.
 - **Now Playing** bar with play/pause, next/previous, a seek bar, and volume.
+- **👀 Eyes**: after a minute without a touch, the Pi's screen shows blinking eyes until it is tapped.
+  Music keeps playing. They close when the screen turns off, so the tap that wakes it shows the music.
+  They also react when a voice assistant reports what it is doing (`face`, under
+  [Remote control](#remote-control)).
 - **Auto-advance**: when a song ends, the next one on the screen plays automatically.
 - **Off button** — hold for 3 seconds to turn the Pi off safely, or Bluetooth off or on.
 - **For parents** — manage playlists at `/parents`, play through
@@ -62,7 +66,7 @@ server/            Python backend
   remote.py          passes remote commands to the kiosk
   routes.py          the HTTP API
   __main__.py        `python -m server` → runs waitress
-static/            the touch UI (index.html, style.css, app.js) — no frameworks
+static/            the touch UI (index.html, style.css, app.js, face.js) — no frameworks
 deploy/            Raspberry Pi install script + systemd services
 scripts/           make_sample_music.py (test data generator)
 tests/             automated tests (unittest)
@@ -253,6 +257,8 @@ Another program, such as Home Assistant, can control the player on the Pi:
 | `{"action": "volume", "percent": 40}` | Set the player's volume, 0 to 100 |
 | `{"action": "play_song", "id": "..."}` | Play one song, then stop |
 | `{"action": "play_playlist", "id": "..."}` | Play a playlist from the start |
+| `{"action": "face", "mood": "listening"}` | Show the eyes: `listening`, `processing`, `responding`, or `idle` when done |
+| `{"action": "shuffle"}` | Play all songs in random order. With a playlist's `id`, only that playlist |
 
 Song IDs come from `/api/songs` or `/api/search?q=...`, playlist IDs from
 `/api/playlists`. The answer arrives once the player has done it: `{"ok": true}`
@@ -262,7 +268,7 @@ plus the state below. Otherwise it is `{"error": "..."}` with one of these codes
 |---|---|
 | 400 | Not a valid command |
 | 404 | Unknown song or playlist. Songs hidden with `.nokids` count as unknown |
-| 409 | The player could not do it: no song loaded, empty playlist, or the song did not start |
+| 409 | The player could not do it: no song loaded, nothing to play, or the song did not start |
 | 503 | The player is not connected |
 | 504 | The player did not answer within 5 seconds |
 
@@ -313,7 +319,7 @@ EOF
 | `KAM_PORT`          | `8080`             | Port                                     |
 | `KAM_RESCAN_MINUTES`| `0`                | Look for new music this often (0 = only at startup) |
 | `KAM_URL`           | local server       | Server the screen connects to            |
-| `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never) |
+| `KAM_SCREEN_OFF_MINUTES`| `5`          | Turn the touchscreen off after this long without a touch (0 = never). If you change it, change `SCREEN_OFF_MS` in `static/face.js` too |
 | `KAM_SCREEN_FLIP`   | off                | Set by `deploy/flip-screen.sh`           |
 | `KAM_SPOTIFY_NAME`  | `Kids Player`      | Name shown in the Spotify app            |
 | `KAM_KIOSK_IPS`     | any                | Addresses that may act as the kiosk, separated by commas |

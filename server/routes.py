@@ -26,6 +26,8 @@ Everything the UI needs is here:
 """
 from __future__ import annotations
 
+import random
+
 from flask import Blueprint, Response, current_app, jsonify, request, send_file
 
 from . import config
@@ -253,6 +255,22 @@ def _remote_command(payload) -> dict:
         tracks = [t for t in map(library.playable, playlist["tracks"]) if t]
         if not tracks:
             raise RemoteError(409, "the playlist is empty")
+        return {"action": "play_tracks", "tracks": _track_list_json(tracks)}
+    if action == "face":
+        if payload.get("mood") not in ("listening", "processing", "responding", "idle"):
+            raise RemoteError(400, "unknown mood")
+        return {"action": action, "mood": payload["mood"]}
+    if action == "shuffle":
+        ids = [t.id for t in library.all()]
+        if "id" in payload:
+            playlist = next((p for p in store.playlists() if p["id"] == payload["id"]), None)
+            if playlist is None:
+                raise RemoteError(404, "unknown playlist")
+            ids = playlist["tracks"]
+        tracks = [t for t in map(library.playable, ids) if t]
+        if not tracks:
+            raise RemoteError(409, "there are no songs to shuffle")
+        random.shuffle(tracks)
         return {"action": "play_tracks", "tracks": _track_list_json(tracks)}
     raise RemoteError(400, "unknown action")
 

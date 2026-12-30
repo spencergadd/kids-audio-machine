@@ -124,8 +124,15 @@
 
   <div class="offline" id="offline" role="status" hidden>🔌 Can't reach the music. Trying again…</div>
 
+  <!-- Eyes (touchscreen only), see face.js -->
+  <div class="face" id="face" data-mood="idle" aria-hidden="true" hidden>
+    <div class="eye"><div class="iris"></div></div>
+    <div class="eye"><div class="iris"></div></div>
+  </div>
+
   <audio id="audio" preload="none"></audio>
 
   <script src="app.js"></script>
+  <script src="face.js"></script>
 </body>
 </html>

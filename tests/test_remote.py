@@ -95,6 +95,34 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self._send(action="play_playlist", id=playlist["id"])[0], 200)
         self.assertEqual([t["title"] for t in self.got[-1]["tracks"]], titles)
 
+    def test_face(self):
+        self._start_kiosk()
+        for mood in ("listening", "processing", "responding", "idle"):
+            self.assertEqual(self._send(action="face", mood=mood)[0], 200)
+            self.assertEqual((self.got[-1]["action"], self.got[-1]["mood"]), ("face", mood))
+        self.assertEqual(self._send(action="face", mood="angry")[0], 400)
+        self.assertEqual(self._send(action="face")[0], 400)
+
+    def test_shuffle(self):
+        self._start_kiosk()
+        everything = sorted(t.id for t in library.all())
+        with mock.patch("server.routes.random.shuffle", side_effect=list.reverse) as shuffled:
+            self.assertEqual(self._send(action="shuffle")[0], 200)
+            shuffled.assert_called_once()
+        self.assertEqual(self.got[-1]["action"], "play_tracks")
+        self.assertEqual(sorted(t["id"] for t in self.got[-1]["tracks"]), everything)
+        self.assertEqual([t["id"] for t in self.got[-1]["tracks"]], [t.id for t in library.all()][::-1])
+
+        playlist = store.add_playlist("Mixed", "🎵")
+        self.addCleanup(store.delete_playlist, playlist["id"])
+        self.assertEqual(self._send(action="shuffle", id=playlist["id"])[0], 409)
+        ids = everything[:2]
+        for track_id in ids:
+            store.set_in_playlist(playlist["id"], track_id, True)
+        self.assertEqual(self._send(action="shuffle", id=playlist["id"])[0], 200)
+        self.assertEqual(sorted(t["id"] for t in self.got[-1]["tracks"]), ids)
+        self.assertEqual(len(store.playlists()[-1]["tracks"]), 2)
+
     def test_mistakes_never_reach_the_kiosk(self):
         self._start_kiosk()
         for command in ({}, {"action": "dance"}, {"action": "volume"}, {"action": "volume", "percent": 101},
@@ -104,7 +132,8 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(self.c.post("/api/remote", json=["play"]).status_code, 400)
         self.assertEqual(self.c.post("/api/remote", data='{"action": "play"}').status_code, 400)
         for command in ({"action": "play_song", "id": "nope"}, {"action": "play_song"},
-                        {"action": "play_playlist", "id": "nope"}, {"action": "play_playlist"}):
+                        {"action": "play_playlist", "id": "nope"}, {"action": "play_playlist"},
+                        {"action": "shuffle", "id": "nope"}, {"action": "shuffle", "id": None}):
             self.assertEqual(self._send(**command)[0], 404, command)
         self.assertEqual(self.got, [])
 

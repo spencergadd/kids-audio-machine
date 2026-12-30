@@ -479,6 +479,43 @@ input[type="range"]::-moz-range-thumb {
   .key.space { min-width: 260px; }
 }
 
+/* ---------- Eyes (touchscreen only) ---------- */
+.face {
+  --x: 0; --y: 0;
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center; gap: 13vw;
+  background: #12182f;
+}
+.eye {
+  position: relative; overflow: hidden;
+  width: 26vw; height: 54vh;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .09s ease-in-out;
+}
+.iris {
+  position: absolute; left: 50%; top: 50%;
+  width: 13vw; height: 13vw; margin: -6.5vw 0 0 -6.5vw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 66% 28%, #fff 0 15%, transparent 16%),
+              radial-gradient(circle, #0a0a14 0 47%, #2a70c8 49%);
+  transform: translate(calc(var(--x) * 6vw), calc(var(--y) * 13vh)) scale(var(--wide, 1));
+  transition: transform .28s ease-out;
+}
+/* The cheek that rises into a smiling eye */
+.eye::after {
+  content: ""; position: absolute; left: -30%; top: 100%;
+  width: 160%; height: 100%; border-radius: 50%;
+  background: #12182f;
+  transition: transform .2s ease-out;
+}
+.face[data-mood="listening"] { --wide: 1.22; }
+.face[data-mood="listening"] .eye { transform: scale(1.1); }
+.face[data-mood="responding"] .eye::after { transform: translateY(-38%); }
+.face[data-mood="responding"] .eye { animation: chat .5s ease-in-out infinite alternate; }
+@keyframes chat { to { transform: translateY(-2.5vh); } }
+.face.blink .eye { transform: scaleY(.05); animation: none; }
+
 /* ---------- Compact landscape (7" 800x480 screen) ---------- */
 @media (max-height: 560px) and (orientation: landscape) {
   :root { --tile: 150px; --radius: 20px; --np-height: 92px; --top: 74px; }

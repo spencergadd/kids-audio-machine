@@ -783,6 +783,8 @@ async function runRemote(command) {
     setVolume(command.percent);
   } else if (command.action === "pause") {
     audio.pause();
+  } else if (command.action === "face") {
+    setMood(command.mood);
   } else if (!current) {
     throw new Error("no song is loaded");
   } else if (command.action === "play") {
